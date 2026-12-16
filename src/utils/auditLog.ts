@@ -163,6 +163,9 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   // notes (never subject or body)
   create_note: ["matter_id"],
   list_notes: ["matter_id", "contact_id", "created_since", "updated_since", "limit", "page_token"],
+  // communications (never the query, subject or body)
+  list_communications: ["matter_id", "contact_id", "type", "received_since", "received_before", "limit", "page_token"],
+  get_communication: ["communication_id"],
   // users (never the name filter)
   list_users: ["subscription_type", "enabled", "limit"],
   get_user: ["user_id"],

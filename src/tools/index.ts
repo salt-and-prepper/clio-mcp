@@ -28,6 +28,7 @@ import { registerCalendarTools } from "./calendar.js";
 import { registerActivityTools } from "./activities.js";
 import { registerBillingTools } from "./billing.js";
 import { registerNoteTools } from "./notes.js";
+import { registerCommunicationTools } from "./communications.js";
 import { registerUserTools } from "./users.js";
 import { registerAuditExportTool } from "./auditExport.js";
 
@@ -112,6 +113,9 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   // notes
   create_note: { title: "Create note", readOnly: false },
   list_notes: { title: "List notes", readOnly: true },
+  // communications (logged emails and phone calls)
+  list_communications: { title: "List communications", readOnly: true },
+  get_communication: { title: "Get communication", readOnly: true },
   // users
   list_users: { title: "List users", readOnly: true },
   get_user: { title: "Get user", readOnly: true },
@@ -134,6 +138,7 @@ export const REGISTRARS: ReadonlyArray<(server: McpServer) => void> = [
   registerActivityTools,
   registerBillingTools,
   registerNoteTools,
+  registerCommunicationTools,
   registerUserTools,
   registerAuditExportTool,
 ];
