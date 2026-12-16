@@ -18,7 +18,7 @@ describe("release version", () => {
 
   it("matches the newest released heading in the changelog", () => {
     const changelog = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8");
-    const heading = /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog);
+    const heading = /^## \[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\]/m.exec(changelog);
     expect(heading?.[1]).toBe(pkg.version);
   });
 });

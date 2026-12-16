@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.1] - 2026-12-16
+
+Fork release of 2.5.0 (salt-and-prepper/clio-mcp, see FORK.md), published as
+`@salt-and-prepper/clio-mcp`. Everything in 2.5.0, plus:
+
 ### Added
 
 - `list_communications` and `get_communication`: read Clio's Communications, the

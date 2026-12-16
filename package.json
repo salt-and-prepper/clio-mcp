@@ -1,6 +1,6 @@
 {
-  "name": "@oktopeak/clio-mcp",
-  "version": "2.5.0",
+  "name": "@salt-and-prepper/clio-mcp",
+  "version": "2.5.0-ellwood.1",
   "mcpName": "io.github.oktopeak/clio-mcp",
   "description": "Open-source Model Context Protocol (MCP) server that connects Claude to Clio practice management, plus a read-only command that exports a whole Clio account (matters, contacts, notes, tasks, calendar, time, expenses, bills and every document) to your own computer. 39 tools covering matters, contacts, custom fields, matter stages, documents, folders, tasks, notes, relationships, calendar, time entries, expenses, billing, users, and audit-log export. Supports stdio and HTTP/SSE transports, an optional read-only mode, and use as a library. Built for law firms with ABA Opinion 512 audit logging and AES-256 encrypted token storage.",
   "main": "build/lib.js",
@@ -43,7 +43,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/oktopeak/clio-mcp.git"
+    "url": "git+https://github.com/salt-and-prepper/clio-mcp.git"
   },
   "keywords": [
     "mcp",
@@ -67,7 +67,7 @@
   "license": "MIT",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/oktopeak/clio-mcp/issues"
+    "url": "https://github.com/salt-and-prepper/clio-mcp/issues"
   },
   "homepage": "https://oktopeak.com/clio-mcp/?utm_source=npm&utm_medium=package&utm_campaign=clio-mcp&utm_content=homepage",
   "engines": {
