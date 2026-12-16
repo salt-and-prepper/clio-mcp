@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `list_communications` and `get_communication`: read Clio's Communications, the
+  log of emails and phone calls a firm keeps against its matters and contacts.
+  The list filters by matter, contact, type (`email` or `phone`), text in the
+  subject or body, and a received date range, newest first, with a 500-character
+  body preview; the get returns the full body as plain text, the senders and
+  receivers, the matter and any attached documents. Both are read-only, so
+  `READ_ONLY` leaves them on. They need the Communications permission on the
+  Clio app; the audit log records ids, the type, dates and paging only, never
+  the search text, subjects or bodies.
+
 ## [2.5.0] - 2026-11-03
 
 ### Added
