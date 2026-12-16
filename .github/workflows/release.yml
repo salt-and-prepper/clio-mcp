@@ -1,0 +1,70 @@
+name: release
+
+# Fork release (FORK.md): on a v<upstream>-ellwood.<n> tag, run the same checks
+# as upstream CI, pack the npm tarball, attest its build provenance, and publish
+# a GitHub release with the tarball and its checksums. Nothing is published to
+# npm; consumers fetch the tarball from the release (via their own mirror) and
+# pin its integrity.
+on:
+  push:
+    tags:
+      - "v*-ellwood.*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the provenance attestation
+      attestations: write   # store it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Check the tag matches package.json
+        run: |
+          set -euo pipefail
+          VER="$(node -p 'require("./package.json").version')"
+          test "v${VER}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != package.json ${VER}"; exit 1; }
+
+      - name: Install, build and test (as upstream CI)
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+          npx tsc --noEmit
+          npm test
+          node scripts/smoke-export.mjs
+          npm run verify:no-secrets
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          npm pack --json --pack-destination dist > dist/pack.json
+          TGZ="$(node -p 'require("./dist/pack.json")[0].filename')"
+          node -p 'require("./dist/pack.json")[0].integrity' > dist/integrity.txt
+          (cd dist && sha256sum "${TGZ}" > SHA256SUMS && sha512sum "${TGZ}" > SHA512SUMS)
+          rm dist/pack.json
+          ls -l dist
+          cat dist/SHA256SUMS dist/integrity.txt
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tgz
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.tgz dist/SHA256SUMS dist/SHA512SUMS dist/integrity.txt \
+            --verify-tag --title "${GITHUB_REF_NAME}" \
+            --notes "Fork release of oktopeak/clio-mcp (see FORK.md and CHANGELOG.md). npm tarball of @salt-and-prepper/clio-mcp, not published to npm. integrity.txt is the npm lockfile integrity; build provenance attested (gh attestation verify <file> --repo ${GITHUB_REPOSITORY})."
