@@ -37,6 +37,11 @@ const MATTER_DETAIL_BASE_FIELDS =
 const MATTER_DETAIL_FIELDS =
   `${MATTER_DETAIL_BASE_FIELDS},matter_stage{id,name},${MATTER_PEOPLE_FIELDS},${CUSTOM_FIELD_VALUE_FIELDS}`;
 
+/** What search_matters returns per matter: enough to pick one, no custom fields. */
+const MATTER_SEARCH_FIELDS = `${MATTER_LIST_BASE_FIELDS},responsible_attorney{id,name},updated_at`;
+
+const ISO_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 /** A user reference on a matter, or null when the role is unassigned or was not returned. */
 function person(u: any): { id: number; name: string } | null {
   return u ? { id: u.id, name: u.name } : null;
@@ -139,6 +144,112 @@ export function registerMatterTools(server: McpServer): void {
           content: [{ type: "text", text: `Error: ${err.message}` }],
           isError: true,
         };
+      }
+    }
+  );
+
+  server.registerTool(
+    "search_matters",
+    {
+      description:
+        "Find matters without paging through the whole matter list: text matched against the matter number, " +
+        "description and the client's name, and/or filters by client, practice area, responsible or originating " +
+        "attorney, status, and open, close or last-update dates. Returns a short record per matter, most recently " +
+        "updated first; use get_matter for the full detail of one. Give at least one criterion (list_matters " +
+        "pages through everything).",
+      inputSchema: {
+        query: z.string().min(1).optional().describe("Text to match against the matter number, description or client name"),
+        client_id: z.number().int().positive().optional().describe("Only this client's matters (a Clio contact ID)"),
+        practice_area_id: z.number().int().positive().optional().describe("Only this practice area"),
+        responsible_attorney_id: z.number().int().positive().optional().describe("Only matters this Clio user is responsible for"),
+        originating_attorney_id: z.number().int().positive().optional().describe("Only matters this Clio user originated"),
+        status: z.array(z.enum(["open", "pending", "closed"])).min(1).optional().describe("Only these statuses"),
+        opened_after: ISO_DATE.optional().describe("YYYY-MM-DD; opened on or after"),
+        opened_before: ISO_DATE.optional().describe("YYYY-MM-DD; opened on or before"),
+        closed_after: ISO_DATE.optional().describe("YYYY-MM-DD; closed on or after"),
+        closed_before: ISO_DATE.optional().describe("YYYY-MM-DD; closed on or before"),
+        updated_since: z.string().optional().describe("ISO-8601 date-time; only matters changed at or after it"),
+        limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
+        page_token: z.string().optional().describe("Cursor from a previous search_matters response to fetch the next page"),
+      },
+    },
+    async (args) => {
+      const {
+        query, client_id, practice_area_id, responsible_attorney_id, originating_attorney_id, status,
+        opened_after, opened_before, closed_after, closed_before, updated_since, limit, page_token,
+      } = args;
+      // Never the query: it is usually a client name.
+      const auditArgs = {
+        client_id, practice_area_id, responsible_attorney_id, originating_attorney_id, status,
+        opened_after, opened_before, closed_after, closed_before, updated_since, limit, page_token,
+      };
+      const criteria = [
+        query, client_id, practice_area_id, responsible_attorney_id, originating_attorney_id, status,
+        opened_after, opened_before, closed_after, closed_before, updated_since,
+      ];
+      if (criteria.every((v) => v === undefined)) {
+        return {
+          content: [{ type: "text", text: "Error: give a query or at least one filter (list_matters pages through every matter)" }],
+          isError: true,
+        };
+      }
+      try {
+        const params: Record<string, string> = {
+          fields: MATTER_SEARCH_FIELDS,
+          limit: String(limit),
+          order: "updated_at(desc)",
+        };
+        if (query) params["query"] = query;
+        if (client_id) params["client_id"] = String(client_id);
+        if (practice_area_id) params["practice_area_id"] = String(practice_area_id);
+        if (responsible_attorney_id) params["responsible_attorney_id"] = String(responsible_attorney_id);
+        if (originating_attorney_id) params["originating_attorney_id"] = String(originating_attorney_id);
+        if (status) params["status"] = [...new Set(status)].join(",");
+        if (updated_since) params["updated_since"] = updated_since;
+        if (page_token) params["page_token"] = page_token;
+
+        // Date bounds are repeated `open_date[]`/`close_date[]` parameters, which a
+        // single-valued params map can't carry, so they ride on the path's query.
+        const bounds = new URLSearchParams();
+        if (opened_after) bounds.append("open_date[]", `>=${opened_after}`);
+        if (opened_before) bounds.append("open_date[]", `<=${opened_before}`);
+        if (closed_after) bounds.append("close_date[]", `>=${closed_after}`);
+        if (closed_before) bounds.append("close_date[]", `<=${closed_before}`);
+        const path = bounds.size ? `/matters.json?${bounds.toString()}` : "/matters.json";
+
+        const { body: data, fields_warning } = await clioGetWithFieldFallback(path, params, MATTER_LIST_BASE_FIELDS);
+        const matters = (data.data ?? []) as any[];
+        const nextPageToken = matters.length >= limit ? extractNextPageToken(data.meta) : null;
+
+        await appendAuditLog({ tool: "search_matters", args: auditArgs, outcome: "success", result_count: matters.length });
+
+        if (matters.length === 0) {
+          return { content: [{ type: "text", text: "No matters found." }] };
+        }
+
+        const result = {
+          matters: matters.map((m) => ({
+            id: m.id,
+            display_number: m.display_number,
+            description: m.description,
+            status: m.status,
+            client: m.client ? { id: m.client.id, name: m.client.name } : null,
+            practice_area: m.practice_area?.name ?? null,
+            responsible_attorney: person(m.responsible_attorney),
+            open_date: m.open_date ?? null,
+            close_date: m.close_date ?? null,
+            updated_at: m.updated_at ?? null,
+          })),
+          total_count: data.meta?.records ?? matters.length,
+          has_more: nextPageToken !== null,
+          next_page_token: nextPageToken,
+          ...(fields_warning && { fields_warning }),
+        };
+
+        return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+      } catch (err: any) {
+        await appendAuditLog({ tool: "search_matters", args: auditArgs, outcome: "error", error_message: err.message });
+        return { content: [{ type: "text", text: `Error: ${err.message}` }], isError: true };
       }
     }
   );

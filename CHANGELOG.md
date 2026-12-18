@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `search_matters`: find matters without paging through the whole matter list.
+  Text is matched against the matter number, description and client name
+  (Clio's `query`), with optional filters by client, practice area, responsible
+  or originating attorney, status (one or more), open and close date ranges and
+  last update; most recently updated first, a short record per matter. At least
+  one criterion is required. The audit log never records the query text.
+
 ## [2.5.0] - 2026-11-03
 
 ### Added

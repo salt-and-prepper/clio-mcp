@@ -71,6 +71,7 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   logout: { title: "Log out of Clio", readOnly: false, destructive: false, idempotent: true },
   // matters
   list_matters: { title: "List matters", readOnly: true },
+  search_matters: { title: "Search matters", readOnly: true },
   get_matter: { title: "Get matter", readOnly: true },
   create_matter: { title: "Create matter", readOnly: false },
   update_matter: { title: "Update matter", readOnly: false, idempotent: true },
