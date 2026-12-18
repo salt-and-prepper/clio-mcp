@@ -19,8 +19,8 @@ upstream; once upstream releases it, the fork drops its copy.
 
 - **Tools:** Clio Communications (logged emails and phone calls):
   `list_communications` and `get_communication` (reads), and
-  `create_communication` and `update_communication` (writes; no delete). See
-  `CHANGELOG.md`.
+  `create_communication` and `update_communication` (writes; no delete); and
+  `search_matters` (find matters by text and filters). See `CHANGELOG.md`.
 - **Dependencies:** zod 4 instead of zod 3 (an advisory fixed only in zod 4).
 - **Package:** published as `@salt-and-prepper/clio-mcp`, never to npm. The
   release attaches the `npm pack` tarball, `SHA256SUMS`, `SHA512SUMS` and
