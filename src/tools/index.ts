@@ -57,6 +57,8 @@ export const WRITE_TOOLS: ReadonlySet<string> = new Set([
   "create_note",
   "update_matter",
   "create_folder",
+  "create_communication",
+  "update_communication",
 ]);
 
 /** Tools that manage the connector's own Clio login rather than Clio data. */
@@ -116,6 +118,8 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   // communications (logged emails and phone calls)
   list_communications: { title: "List communications", readOnly: true },
   get_communication: { title: "Get communication", readOnly: true },
+  create_communication: { title: "Create communication", readOnly: false },
+  update_communication: { title: "Update communication", readOnly: false, idempotent: true },
   // users
   list_users: { title: "List users", readOnly: true },
   get_user: { title: "Get user", readOnly: true },

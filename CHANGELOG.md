@@ -20,6 +20,13 @@ Fork release of 2.5.0 (salt-and-prepper/clio-mcp, see FORK.md), published as
   `READ_ONLY` leaves them on. They need the Communications permission on the
   Clio app; the audit log records ids, the type, dates and paging only, never
   the search text, subjects or bodies.
+- `create_communication` and `update_communication`: write tools that log an
+  email or phone call (or meeting minutes) against a matter, with optional
+  senders and receivers (Clio users or contacts), and correct a logged one's
+  subject, body, type, date or matter. Both are in `WRITE_TOOLS`, so
+  `READ_ONLY` hides them, and they need read/write Communications permission.
+  The audit log records the type, date, matter and participant ids, and marks
+  a changed subject or body as redacted without its text. There is no delete tool.
 
 ## [2.5.0] - 2026-11-03
 

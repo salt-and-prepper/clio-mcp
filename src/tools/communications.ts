@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
-import { clioGetWithFieldFallback, extractNextPageToken } from "../utils/clioClient.js";
+import { clioGetWithFieldFallback, clioPatch, clioPost, extractNextPageToken } from "../utils/clioClient.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 import { stripHtml } from "../utils/text.js";
 
@@ -22,6 +22,9 @@ const COMMUNICATION_DETAIL_FIELDS =
 const COMMUNICATION_BASE_FIELDS = "id,type,subject,body,date,received_at,time_entries_count,created_at,updated_at";
 
 const CLIO_TYPES = { email: "EmailCommunication", phone: "PhoneCommunication" } as const;
+/** What create/update read back: enough to confirm the write, never the body. */
+const COMMUNICATION_WRITE_FIELDS = "id,type,subject,date,received_at,matter{id,display_number}";
+
 /** A list shows enough of each body to recognise it; get_communication returns the whole text. */
 const BODY_PREVIEW_CHARS = 500;
 
@@ -38,6 +41,26 @@ function party(p: any) {
 function bodyText(body: unknown): string {
   const text = stripHtml(body);
   return typeof text === "string" ? text : "";
+}
+
+const partySchema = z.object({
+  id: z.number().int().positive().describe("Clio user or contact ID"),
+  type: z.enum(["user", "contact"]).describe("user (someone at the firm) or contact"),
+});
+
+function toClioParties(parties: { id: number; type: "user" | "contact" }[] | undefined) {
+  return parties?.map((p) => ({ id: p.id, type: p.type === "user" ? "User" : "Contact" }));
+}
+
+function writtenSummary(c: any, matterFallback?: number) {
+  return {
+    id: c?.id ?? null,
+    type: shortType(c?.type),
+    subject: c?.subject ?? null,
+    date: c?.date ?? null,
+    received_at: c?.received_at ?? null,
+    matter: c?.matter ? { id: c.matter.id, display_number: c.matter.display_number } : (matterFallback ? { id: matterFallback } : null),
+  };
 }
 
 function summarize(c: any) {
@@ -192,6 +215,129 @@ export function registerCommunicationTools(server: McpServer): void {
           args: { communication_id },
           outcome: "error",
           error_message: err.message,
+        });
+        return { content: [{ type: "text", text: `Error: ${err.message}` }], isError: true };
+      }
+    }
+  );
+
+  server.registerTool(
+    "create_communication",
+    {
+      description:
+        "Log a communication in Clio: an email or phone call (or meeting minutes recorded as one), usually against a " +
+        "matter. Senders and receivers are optional Clio users or contacts. received_at defaults to now.",
+      inputSchema: {
+        type: z.enum(["email", "phone"]).describe("email or phone"),
+        subject: z.string().min(1).describe("Subject line"),
+        body: z.string().min(1).describe("The text: the email, the call notes or the minutes"),
+        received_at: z.string().optional().describe("ISO-8601 date-time the email or call happened; defaults to now"),
+        matter_id: z.number().int().positive().optional().describe("Matter to file it on"),
+        senders: z.array(partySchema).max(50).optional().describe("Who it was from"),
+        receivers: z.array(partySchema).max(50).optional().describe("Who it was to"),
+      },
+    },
+    async ({ type, subject, body, received_at, matter_id, senders, receivers }) => {
+      const auditArgs = { type, subject, body, received_at, matter_id, senders, receivers };
+      try {
+        const payload: Record<string, unknown> = {
+          type: CLIO_TYPES[type],
+          subject,
+          body,
+          received_at: received_at ?? new Date().toISOString(),
+        };
+        if (matter_id) payload["matter"] = { id: matter_id };
+        if (senders?.length) payload["senders"] = toClioParties(senders);
+        if (receivers?.length) payload["receivers"] = toClioParties(receivers);
+
+        const data = await clioPost("/communications.json", { data: payload }, { fields: COMMUNICATION_WRITE_FIELDS });
+
+        await appendAuditLog({
+          tool: "create_communication",
+          args: auditArgs,
+          outcome: "success",
+          ...(matter_id && { matter_id }),
+        });
+
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({ success: true, communication: writtenSummary(data.data, matter_id) }, null, 2),
+          }],
+        };
+      } catch (err: any) {
+        await appendAuditLog({
+          tool: "create_communication",
+          args: auditArgs,
+          outcome: "error",
+          error_message: err.message,
+          ...(matter_id && { matter_id }),
+        });
+        return { content: [{ type: "text", text: `Error: ${err.message}` }], isError: true };
+      }
+    }
+  );
+
+  server.registerTool(
+    "update_communication",
+    {
+      description:
+        "Correct a logged communication in Clio: its subject, body, type, date or matter. Only the fields given " +
+        "are changed; senders, receivers and attachments are left alone.",
+      inputSchema: {
+        communication_id: z.number().int().positive().describe("ID of the communication to update"),
+        subject: z.string().min(1).optional().describe("New subject line"),
+        body: z.string().min(1).optional().describe("New text"),
+        type: z.enum(["email", "phone"]).optional().describe("New type"),
+        received_at: z.string().optional().describe("New ISO-8601 date-time"),
+        matter_id: z.number().int().positive().optional().describe("File it on this matter instead"),
+      },
+    },
+    async ({ communication_id, subject, body, type, received_at, matter_id }) => {
+      const changed = Object.entries({ subject, body, type, received_at, matter_id })
+        .filter(([, v]) => v !== undefined)
+        .map(([k]) => k);
+      // The audit log redacts subject and body to "[redacted]", which still shows that they were changed.
+      const auditArgs = { communication_id, subject, body, type, received_at, matter_id };
+      if (changed.length === 0) {
+        return { content: [{ type: "text", text: "Error: at least one field to update must be provided" }], isError: true };
+      }
+      try {
+        const payload: Record<string, unknown> = {};
+        if (subject !== undefined) payload["subject"] = subject;
+        if (body !== undefined) payload["body"] = body;
+        if (type !== undefined) payload["type"] = CLIO_TYPES[type];
+        if (received_at !== undefined) payload["received_at"] = received_at;
+        if (matter_id !== undefined) payload["matter"] = { id: matter_id };
+
+        const data = await clioPatch(
+          `/communications/${communication_id}.json`,
+          { data: payload },
+          { fields: COMMUNICATION_WRITE_FIELDS }
+        );
+        const c = data.data;
+        const matterId: number | undefined = c?.matter?.id ?? matter_id;
+
+        await appendAuditLog({
+          tool: "update_communication",
+          args: auditArgs,
+          outcome: "success",
+          ...(matterId && { matter_id: matterId }),
+        });
+
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({ success: true, updated_fields: changed, communication: writtenSummary(c, matter_id) }, null, 2),
+          }],
+        };
+      } catch (err: any) {
+        await appendAuditLog({
+          tool: "update_communication",
+          args: auditArgs,
+          outcome: "error",
+          error_message: err.message,
+          ...(matter_id && { matter_id }),
         });
         return { content: [{ type: "text", text: `Error: ${err.message}` }], isError: true };
       }
