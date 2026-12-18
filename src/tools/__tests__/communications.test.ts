@@ -1,9 +1,11 @@
 import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
 
-const { mockClioGet, mockFieldFallback, mockAppendAuditLog, mockExtractNextPageToken } = vi.hoisted(() => {
+const { mockClioGet, mockClioPost, mockClioPatch, mockFieldFallback, mockAppendAuditLog, mockExtractNextPageToken } = vi.hoisted(() => {
   const mockClioGet = vi.fn();
   return {
     mockClioGet,
+    mockClioPost: vi.fn(),
+    mockClioPatch: vi.fn(),
     mockFieldFallback: vi.fn(async (path: string, params: any, _fallbackFields?: string) => ({ body: await mockClioGet(path, params) })),
     mockAppendAuditLog: vi.fn().mockResolvedValue(undefined),
     mockExtractNextPageToken: vi.fn((meta: any) => {
@@ -21,6 +23,8 @@ const { mockClioGet, mockFieldFallback, mockAppendAuditLog, mockExtractNextPageT
 vi.mock("../../utils/clioClient.js", () => ({
   clioGet: mockClioGet,
   clioGetWithFieldFallback: mockFieldFallback,
+  clioPost: mockClioPost,
+  clioPatch: mockClioPatch,
   extractNextPageToken: mockExtractNextPageToken,
 }));
 
@@ -237,5 +241,109 @@ describe("get_communication", () => {
     const result = await handlers["get_communication"]({ communication_id: 9 });
     expect(result.isError).toBe(true);
     expect(mockAppendAuditLog.mock.calls[0][0]).toMatchObject({ tool: "get_communication", outcome: "error" });
+  });
+});
+
+describe("create_communication", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockClioPost.mockResolvedValue({
+      data: { id: 900, type: "PhoneCommunication", subject: "Call with client", date: "2026-12-18", received_at: "2026-12-18T15:00:00Z", matter: { id: 42, display_number: "00042-Doe" } },
+    });
+  });
+
+  it("posts Clio's shape: class-name type, matter and typed parties", async () => {
+    await handlers["create_communication"]({
+      type: "phone",
+      subject: "Call with client",
+      body: "Discussed next steps.",
+      received_at: "2026-12-18T15:00:00Z",
+      matter_id: 42,
+      senders: [{ id: 3, type: "user" }],
+      receivers: [{ id: 9, type: "contact" }],
+    });
+    const [path, body, params] = mockClioPost.mock.calls[0];
+    expect(path).toBe("/communications.json");
+    expect(body).toEqual({
+      data: {
+        type: "PhoneCommunication",
+        subject: "Call with client",
+        body: "Discussed next steps.",
+        received_at: "2026-12-18T15:00:00Z",
+        matter: { id: 42 },
+        senders: [{ id: 3, type: "User" }],
+        receivers: [{ id: 9, type: "Contact" }],
+      },
+    });
+    expect(params.fields).not.toContain("body");
+  });
+
+  it("defaults received_at to now and leaves out what was not given", async () => {
+    const before = Date.now();
+    await handlers["create_communication"]({ type: "email", subject: "Minutes", body: "Notes." });
+    const data = mockClioPost.mock.calls[0][1].data;
+    expect(Date.parse(data.received_at)).toBeGreaterThanOrEqual(before - 1000);
+    expect(data.type).toBe("EmailCommunication");
+    for (const key of ["matter", "senders", "receivers"]) expect(data, key).not.toHaveProperty(key);
+  });
+
+  it("confirms the write without echoing the body", async () => {
+    const result = await handlers["create_communication"]({ type: "phone", subject: "Call with client", body: "Discussed next steps.", matter_id: 42 });
+    const out = parse(result);
+    expect(out.success).toBe(true);
+    expect(out.communication).toMatchObject({ id: 900, type: "phone", matter: { id: 42, display_number: "00042-Doe" } });
+    expect(result.content[0].text).not.toContain("Discussed next steps");
+  });
+
+  it("audits the write with its matter", async () => {
+    await handlers["create_communication"]({ type: "phone", subject: "s", body: "b", matter_id: 42 });
+    const entry = mockAppendAuditLog.mock.calls[0][0];
+    expect(entry).toMatchObject({ tool: "create_communication", outcome: "success", matter_id: 42 });
+  });
+
+  it("returns an error and audits it when Clio refuses", async () => {
+    mockClioPost.mockRejectedValue(new Error("Clio API error 403: forbidden"));
+    const result = await handlers["create_communication"]({ type: "email", subject: "s", body: "b" });
+    expect(result.isError).toBe(true);
+    expect(mockAppendAuditLog.mock.calls[0][0].outcome).toBe("error");
+  });
+});
+
+describe("update_communication", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockClioPatch.mockResolvedValue({
+      data: { id: 501, type: "EmailCommunication", subject: "Settlement proposal (revised)", date: "2026-11-02", received_at: "2026-11-02T14:05:00Z", matter: { id: 43, display_number: "00043-Doe" } },
+    });
+  });
+
+  it("refuses a call that changes nothing, without calling Clio", async () => {
+    const result = await handlers["update_communication"]({ communication_id: 501 });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("at least one field");
+    expect(mockClioPatch).not.toHaveBeenCalled();
+  });
+
+  it("patches only the fields given", async () => {
+    await handlers["update_communication"]({ communication_id: 501, subject: "Settlement proposal (revised)", matter_id: 43, type: "email" });
+    const [path, body] = mockClioPatch.mock.calls[0];
+    expect(path).toBe("/communications/501.json");
+    expect(body).toEqual({ data: { subject: "Settlement proposal (revised)", type: "EmailCommunication", matter: { id: 43 } } });
+  });
+
+  it("reports which fields changed and audits the call with its matter", async () => {
+    const out = parse(await handlers["update_communication"]({ communication_id: 501, body: "New text", received_at: "2026-11-02T15:00:00Z" }));
+    expect(out.updated_fields).toEqual(["body", "received_at"]);
+    const entry = mockAppendAuditLog.mock.calls[0][0];
+    expect(entry.tool).toBe("update_communication");
+    expect(entry.args.communication_id).toBe(501);
+    expect(entry.matter_id).toBe(43);
+  });
+
+  it("returns an error and audits it when Clio refuses", async () => {
+    mockClioPatch.mockRejectedValue(new Error("Clio API error 404: not found"));
+    const result = await handlers["update_communication"]({ communication_id: 9, subject: "x" });
+    expect(result.isError).toBe(true);
+    expect(mockAppendAuditLog.mock.calls[0][0]).toMatchObject({ tool: "update_communication", outcome: "error" });
   });
 });
