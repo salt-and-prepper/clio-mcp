@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- zod 4 (`^4.6.7`) instead of zod 3. zod 3.25.76 carries a memory-exhaustion
+  advisory (CVE-2023-54404) that is fixed only in zod 4.6.6. The connector's
+  schemas need no code change: every tool keeps the same properties, required
+  fields, types, enums and defaults; the generated JSON Schema now also states
+  safe-integer bounds and a date pattern.
+
 ## [2.5.0] - 2026-11-03
 
 ### Added
