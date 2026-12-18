@@ -101,7 +101,8 @@ export function registerCommunicationTools(server: McpServer): void {
       },
     },
     async ({ matter_id, contact_id, type, query, received_since, received_before, limit, page_token }) => {
-      const auditArgs = { matter_id, contact_id, type, query, received_since, received_before, limit, page_token };
+      // Never the query: it is search text over email and call contents.
+      const auditArgs = { matter_id, contact_id, type, received_since, received_before, limit, page_token };
       try {
         const params: Record<string, string> = {
           fields: COMMUNICATION_LIST_FIELDS,
@@ -238,7 +239,8 @@ export function registerCommunicationTools(server: McpServer): void {
       },
     },
     async ({ type, subject, body, received_at, matter_id, senders, receivers }) => {
-      const auditArgs = { type, subject, body, received_at, matter_id, senders, receivers };
+      // Never the subject or body.
+      const auditArgs = { type, received_at, matter_id, senders, receivers };
       try {
         const payload: Record<string, unknown> = {
           type: CLIO_TYPES[type],
@@ -297,8 +299,12 @@ export function registerCommunicationTools(server: McpServer): void {
       const changed = Object.entries({ subject, body, type, received_at, matter_id })
         .filter(([, v]) => v !== undefined)
         .map(([k]) => k);
-      // The audit log redacts subject and body to "[redacted]", which still shows that they were changed.
-      const auditArgs = { communication_id, subject, body, type, received_at, matter_id };
+      // Which text fields were changed, never their content.
+      const auditArgs = {
+        communication_id, type, received_at, matter_id,
+        ...(subject !== undefined && { subject: "[redacted]" }),
+        ...(body !== undefined && { body: "[redacted]" }),
+      };
       if (changed.length === 0) {
         return { content: [{ type: "text", text: "Error: at least one field to update must be provided" }], isError: true };
       }

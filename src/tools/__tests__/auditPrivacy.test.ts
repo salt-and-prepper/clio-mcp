@@ -48,6 +48,7 @@ vi.mock("../../utils/clioClient.js", () => ({
   clioPost: mockClioPost,
   clioPatch: mockClioPatch,
   clioGetAllPages: mockClioGetAllPages,
+  clioGetWithFieldFallback: async (path: string, params: any) => ({ body: await mockClioGet(path, params) }),
   ClioApiError: MockClioApiError,
   extractNextPageToken: () => null,
 }));
@@ -63,6 +64,7 @@ import { registerFolderTools } from "../folders.js";
 import { registerCustomFieldTools } from "../customFields.js";
 import { registerRelationshipTools } from "../relationships.js";
 import { registerActivitySummaryTools } from "../activitySummary.js";
+import { registerCommunicationTools } from "../communications.js";
 
 const handlers: Record<string, Function> = {};
 const fakeServer = {
@@ -79,6 +81,7 @@ beforeAll(() => {
   registerCustomFieldTools(fakeServer as any);
   registerRelationshipTools(fakeServer as any);
   registerActivitySummaryTools(fakeServer as any);
+  registerCommunicationTools(fakeServer as any);
 });
 
 /**
@@ -113,6 +116,10 @@ const CASES: { tool: string; args: Record<string, unknown> }[] = [
   { tool: "create_custom_field", args: { name: "INTAKENARRATIVE", parent_type: "Matter", field_type: "text_line", required: false, displayed: true } },
   { tool: "list_matter_relationships", args: { matter_id: 42, limit: 100 } },
   { tool: "matter_activity_summary", args: { lookback_days: 90, calendar_days_ahead: 90, limit: 10 } },
+  { tool: "list_communications", args: { matter_id: 42, query: "SEARCHQUERYCANARY", type: "email", limit: 25 } },
+  { tool: "get_communication", args: { communication_id: 9 } },
+  { tool: "create_communication", args: { type: "phone", subject: "INTAKENARRATIVE", body: "SUSPECTEDTHIEFNAME", matter_id: 42 } },
+  { tool: "update_communication", args: { communication_id: 9, subject: "INTAKENARRATIVE", body: "LOSSAMOUNT47300" } },
 ];
 
 function loggedText(): string {
