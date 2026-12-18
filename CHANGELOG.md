@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.2] - 2026-12-18
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.1, plus:
+
+### Added
+
+- `create_communication` and `update_communication`: write tools that log an
+  email or phone call (or meeting minutes) against a matter, with optional
+  senders and receivers (Clio users or contacts), and correct a logged one's
+  subject, body, type, date or matter. Both are in `WRITE_TOOLS`, so
+  `READ_ONLY` hides them, and they need read/write Communications permission.
+  The audit log records the type, date, matter and participant ids, and marks
+  a changed subject or body as redacted without its text. There is no delete tool.
+
+### Changed
+
+- zod 4 (`^4.6.7`) instead of zod 3. zod 3.25.76 carries a memory-exhaustion
+  advisory (CVE-2023-54404) that is fixed only in zod 4.6.6. The connector's
+  schemas need no code change: every tool keeps the same properties, required
+  fields, types, enums and defaults; the generated JSON Schema now also states
+  safe-integer bounds and a date pattern.
+
 ## [2.5.0-ellwood.1] - 2026-12-16
 
 Fork release of 2.5.0 (salt-and-prepper/clio-mcp, see FORK.md), published as
@@ -20,13 +42,6 @@ Fork release of 2.5.0 (salt-and-prepper/clio-mcp, see FORK.md), published as
   `READ_ONLY` leaves them on. They need the Communications permission on the
   Clio app; the audit log records ids, the type, dates and paging only, never
   the search text, subjects or bodies.
-- `create_communication` and `update_communication`: write tools that log an
-  email or phone call (or meeting minutes) against a matter, with optional
-  senders and receivers (Clio users or contacts), and correct a logged one's
-  subject, body, type, date or matter. Both are in `WRITE_TOOLS`, so
-  `READ_ONLY` hides them, and they need read/write Communications permission.
-  The audit log records the type, date, matter and participant ids, and marks
-  a changed subject or body as redacted without its text. There is no delete tool.
 
 ## [2.5.0] - 2026-11-03
 
