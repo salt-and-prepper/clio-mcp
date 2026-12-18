@@ -17,8 +17,11 @@ upstream; once upstream releases it, the fork drops its copy.
 
 ## What differs from upstream on `ellwood`
 
-- **Tools:** `list_communications` and `get_communication` (Clio
-  Communications: logged emails and phone calls). See `CHANGELOG.md`.
+- **Tools:** Clio Communications (logged emails and phone calls):
+  `list_communications` and `get_communication` (reads), and
+  `create_communication` and `update_communication` (writes; no delete). See
+  `CHANGELOG.md`.
+- **Dependencies:** zod 4 instead of zod 3 (an advisory fixed only in zod 4).
 - **Package:** published as `@salt-and-prepper/clio-mcp`, never to npm. The
   release attaches the `npm pack` tarball, `SHA256SUMS`, `SHA512SUMS` and
   `integrity.txt` (the npm lockfile integrity), with a build provenance
