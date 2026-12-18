@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.3] - 2026-12-18
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.2, plus:
+
+### Added
+
+- `search_matters`: find matters without paging through the whole matter list.
+  Text is matched against the matter number, description and client name
+  (Clio's `query`), with optional filters by client, practice area, responsible
+  or originating attorney, status (one or more), open and close date ranges and
+  last update; most recently updated first, a short record per matter. At least
+  one criterion is required. The audit log never receives the query text.
+
+### Changed
+
+- The Communications tools no longer hand their query, subject or body to the
+  audit call at all (the log already redacted them), and the audit-privacy test
+  covers all four.
+
 ## [2.5.0-ellwood.2] - 2026-12-18
 
 Fork release (see FORK.md). Everything in 2.5.0-ellwood.1, plus:

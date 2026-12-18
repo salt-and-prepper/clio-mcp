@@ -106,6 +106,7 @@ const CASES: { tool: string; args: Record<string, unknown> }[] = [
   { tool: "folder_exists", args: { matter_id: 42, name: "CLIENTFOLDERNAME" } },
   { tool: "create_folder", args: { matter_id: 42, name: "CLIENTFOLDERNAME", if_not_exists: false } },
   { tool: "list_matters", args: { limit: 25 } },
+  { tool: "search_matters", args: { query: "SEARCHQUERYCANARY", client_id: 7, status: ["open"], limit: 25 } },
   { tool: "get_matter", args: { matter_id: 42 } },
   { tool: "get_contact", args: { contact_id: 5 } },
   { tool: "list_custom_fields", args: { include_deleted: false } },

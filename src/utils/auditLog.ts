@@ -121,6 +121,8 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   oauth_callback: [],
   // matters
   list_matters: ["status", "limit"],
+  // never the query (it is usually a client name)
+  search_matters: ["client_id", "practice_area_id", "responsible_attorney_id", "originating_attorney_id", "status", "opened_after", "opened_before", "closed_after", "closed_before", "updated_since", "limit", "page_token"],
   get_matter: ["matter_id"],
   create_matter: ["client_id", "practice_area_id", "matter_stage_id", "status", "open_date", "billable", "responsible_attorney_id", "originating_attorney_id", "custom_field_ids"],
   update_matter: ["matter_id", "client_id", "practice_area_id", "matter_stage_id", "status", "open_date", "billable", "responsible_attorney_id", "originating_attorney_id", "custom_field_ids"],
