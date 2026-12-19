@@ -174,6 +174,8 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   update_communication: ["communication_id", "type", "received_at", "matter_id"],
   // users (never the name filter)
   list_users: ["subscription_type", "enabled", "limit"],
+  list_practice_areas: ["limit", "page_token"],
+  list_activity_descriptions: ["limit", "page_token"],
   get_user: ["user_id"],
   // audit
   export_audit_log: ["date_from", "date_to", "matter_id", "limit", "offset"],

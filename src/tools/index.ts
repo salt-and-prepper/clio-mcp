@@ -30,6 +30,7 @@ import { registerBillingTools } from "./billing.js";
 import { registerNoteTools } from "./notes.js";
 import { registerCommunicationTools } from "./communications.js";
 import { registerUserTools } from "./users.js";
+import { registerLookupTools } from "./lookups.js";
 import { registerAuditExportTool } from "./auditExport.js";
 
 export interface ToolMeta {
@@ -129,6 +130,8 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   update_communication: { title: "Update communication", readOnly: false, idempotent: true },
   // users
   list_users: { title: "List users", readOnly: true },
+  list_practice_areas: { title: "List practice areas", readOnly: true },
+  list_activity_descriptions: { title: "List activity descriptions", readOnly: true },
   get_user: { title: "Get user", readOnly: true },
   // audit
   export_audit_log: { title: "Export audit log", readOnly: true },
@@ -151,6 +154,7 @@ export const REGISTRARS: ReadonlyArray<(server: McpServer) => void> = [
   registerNoteTools,
   registerCommunicationTools,
   registerUserTools,
+  registerLookupTools,
   registerAuditExportTool,
 ];
 
