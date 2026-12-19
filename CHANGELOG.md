@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.5] - 2026-12-19
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.4, plus:
+
+### Added
+
+- `list_practice_areas` and `list_activity_descriptions` (billing codes), for
+  the `practice_area_id` and `activity_description_id` other tools ask for.
+- `list_tasks`: `assignee_id`, `priority`, `complete`, `query`,
+  `updated_since`, `created_since` and Clio's sort orders. Each task now
+  carries `created_at`, `updated_at` and `completed_at`.
+- `list_time_entries`: `user_id`, billing `status` (e.g. unbilled),
+  `activity_description_id`, `updated_since` and `order`. Each entry now
+  carries `billed`, `non_billable` and its billing code.
+- `list_calendar_entries`: `matter_id`, `calendar_id`, `query` and
+  `updated_since`. Each entry now carries its owner, location, all-day flag
+  and recurrence.
+- `list_documents`: `updated_since`, which is enough on its own, and `order`
+  (e.g. `received_at(desc)`). Each document now carries `updated_at` and
+  `received_at`.
+- `create_calendar_entry`: `recurrence_rule`, an iCalendar RRULE.
+
+### Changed
+
+- `upload_document` deletes the empty document Clio creates when sending the
+  content fails, and says whether it could.
+- Free-text inputs (document, task and calendar queries, the calendar entry
+  title) no longer reach the audit call.
+
+All new parameters and fields were checked against Clio's OpenAPI spec
+(docs.developers.clio.com/openapi.json, 2026-12-19).
+
 ## [2.5.0-ellwood.4] - 2026-12-19
 
 Fork release (see FORK.md). Everything in 2.5.0-ellwood.3, plus:
