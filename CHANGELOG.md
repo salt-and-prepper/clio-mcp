@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.8] - 2026-12-19
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.7, plus:
+
+### Added
+
+- `get_current_user`: which Clio user the connection is signed in as (id,
+  name, email, initials, attorney or not, roles, groups, job title, time
+  zone, default calendar and the firm account), and what Clio records under
+  that user when the agent creates things. It tells the agent which id to
+  pass as responsible attorney, task assignee or calendar owner.
+
 ## [2.5.0-ellwood.7] - 2026-12-19
 
 Fork release (see FORK.md). Everything in 2.5.0-ellwood.6, plus:
