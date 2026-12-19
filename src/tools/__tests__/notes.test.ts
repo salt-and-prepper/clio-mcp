@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { encodeCursor } from "../../utils/cursor.js";
 
 const { mockClioGet, mockClioPost, mockAppendAuditLog, mockExtractNextPageToken } = vi.hoisted(() => ({
   mockClioGet: vi.fn(),
@@ -183,7 +184,7 @@ describe("list_notes", () => {
   });
 
   describe("pagination", () => {
-    it("returns has_more and next_page_token when more results are available", async () => {
+    it("returns has_more and next_cursor when more results are available", async () => {
       mockClioGet.mockResolvedValue({
         data: [MOCK_NOTE],
         meta: { records: 5, paging: { next: "https://app.clio.com/api/v4/notes.json?page_token=next123" } },
@@ -191,7 +192,7 @@ describe("list_notes", () => {
       const result = await handlers["list_notes"]({ matter_id: 42, limit: 1 }) as any;
       const parsed = JSON.parse(result.content[0].text);
       expect(parsed.has_more).toBe(true);
-      expect(parsed.next_page_token).toBe("next123");
+      expect(parsed.next_cursor).toBe(encodeCursor("next123"));
     });
 
     it("does not paginate when results are fewer than the limit", async () => {
@@ -199,7 +200,7 @@ describe("list_notes", () => {
       const result = await handlers["list_notes"]({ matter_id: 42, limit: 25 }) as any;
       const parsed = JSON.parse(result.content[0].text);
       expect(parsed.has_more).toBe(false);
-      expect(parsed.next_page_token).toBeNull();
+      expect(parsed.next_cursor).toBeNull();
     });
   });
 

@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import { encodeCursor } from "../../utils/cursor.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 const { mockClioGet, mockAppendAuditLog } = vi.hoisted(() => ({
@@ -53,12 +54,12 @@ describe("list_calendar_entries", () => {
     handlers = buildHandlers();
   });
 
-  it("returns has_more: false and next_page_token: null on a short final page", async () => {
+  it("returns has_more: false and next_cursor: null on a short final page", async () => {
     mockClioGet.mockResolvedValue({ data: [FAKE_ENTRY], meta: { records: 1, paging: {} } });
     const result = await handlers["list_calendar_entries"]({ from: "2026-06-01", to: "2026-06-30", limit: 25 }) as any;
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 
   it("returns has_more: true and the extracted token when a next page cursor is present", async () => {
@@ -70,7 +71,7 @@ describe("list_calendar_entries", () => {
     const result = await handlers["list_calendar_entries"]({ from: "2026-06-01", to: "2026-06-30", limit: 2 }) as any;
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.has_more).toBe(true);
-    expect(parsed.next_page_token).toBe("abc123");
+    expect(parsed.next_cursor).toBe(encodeCursor("abc123"));
   });
 
   it("forwards page_token into the outgoing request params when supplied", async () => {
@@ -88,7 +89,7 @@ describe("list_calendar_entries", () => {
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.entries).toEqual([]);
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 });
 
@@ -103,12 +104,12 @@ describe("list_calendars", () => {
     handlers = buildHandlers();
   });
 
-  it("returns has_more: false and next_page_token: null on a short final page", async () => {
+  it("returns has_more: false and next_cursor: null on a short final page", async () => {
     mockClioGet.mockResolvedValue({ data: [FAKE_CALENDAR], meta: { records: 1, paging: {} } });
     const result = await handlers["list_calendars"]({ limit: 25 }) as any;
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 
   it("returns has_more: true and the extracted token when a next page cursor is present", async () => {
@@ -120,7 +121,7 @@ describe("list_calendars", () => {
     const result = await handlers["list_calendars"]({ limit: 2 }) as any;
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.has_more).toBe(true);
-    expect(parsed.next_page_token).toBe("abc123");
+    expect(parsed.next_cursor).toBe(encodeCursor("abc123"));
   });
 
   it("forwards page_token into the outgoing request params when supplied", async () => {
@@ -138,7 +139,7 @@ describe("list_calendars", () => {
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.calendars).toEqual([]);
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 });
 

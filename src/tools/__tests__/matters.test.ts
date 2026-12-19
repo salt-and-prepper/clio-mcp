@@ -81,7 +81,7 @@ describe("list_matters", () => {
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.matters).toEqual([]);
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { encodeCursor } from "../../utils/cursor.js";
 
 const { mockClioGet, mockAppendAuditLog, mockExtractNextPageToken } = vi.hoisted(() => ({
   mockClioGet: vi.fn(),
@@ -115,14 +116,14 @@ describe("list_matter_relationships", () => {
       const result = await handlers["list_matter_relationships"]({ matter_id: 42, limit: 1 }) as any;
       const parsed = JSON.parse(result.content[0].text);
       expect(parsed.has_more).toBe(true);
-      expect(parsed.next_page_token).toBe("nxt");
+      expect(parsed.next_cursor).toBe(encodeCursor("nxt"));
     });
 
     it("reports no more pages on a short page", async () => {
       const result = await handlers["list_matter_relationships"]({ matter_id: 42, limit: 100 }) as any;
       const parsed = JSON.parse(result.content[0].text);
       expect(parsed.has_more).toBe(false);
-      expect(parsed.next_page_token).toBeNull();
+      expect(parsed.next_cursor).toBeNull();
     });
   });
 

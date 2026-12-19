@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGet, clioGetWithFieldFallback, ClioApiError, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 import {
   CUSTOM_FIELD_VALUE_FIELDS,
@@ -36,13 +37,13 @@ export function registerContactTools(server: McpServer): void {
       inputSchema: {
         query: z.string().min(1).describe("Search string (name, email, or company)"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1–200)"),
-        page_token: z.string().optional().describe("Cursor from a previous search_contacts response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous search_contacts response, to fetch the next page"),
       },
     },
     async ({ query, limit, page_token }) => {
       try {
         const params: Record<string, string> = { query, fields: CONTACT_LIST_FIELDS, limit: String(limit) };
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const { body: data, fields_warning } = await clioGetWithFieldFallback(
           "/contacts.json",
@@ -50,7 +51,7 @@ export function registerContactTools(server: McpServer): void {
           CONTACT_LIST_BASE_FIELDS
         );
         const contacts = data.data as any[];
-        const nextPageToken = contacts.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = contacts.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({ tool: "search_contacts", args: { limit, page_token }, outcome: "success", result_count: contacts?.length ?? 0 });
 
@@ -72,8 +73,8 @@ export function registerContactTools(server: McpServer): void {
             custom_fields: customFields[i],
           })),
           total_count: data.meta?.records ?? contacts.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
           ...notes,
           ...(fields_warning && { fields_warning }),
         };

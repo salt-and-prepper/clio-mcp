@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { encodeCursor } from "../../utils/cursor.js";
 
 const { mockClioGet, mockAppendAuditLog } = vi.hoisted(() => ({
   mockClioGet: vi.fn(),
@@ -147,7 +148,13 @@ describe("search_matters", () => {
     });
     const out = parse(await handlers["search_matters"]({ query: "Doe", limit: 1 }));
     expect(out.has_more).toBe(true);
-    expect(out.next_page_token).toBe("NEXT");
+    expect(out.next_cursor).toBe(encodeCursor("NEXT"));
+  });
+
+  it("decodes a cursor it handed out back into Clio's page_token", async () => {
+    await handlers["search_matters"]({ query: "Doe", limit: 25, page_token: encodeCursor("RAWTOKEN")! });
+    const [, params] = mockClioGet.mock.calls[0];
+    expect(params.page_token).toBe("RAWTOKEN");
   });
 
   it("says so when nothing matches", async () => {

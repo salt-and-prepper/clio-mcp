@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGet, clioPost, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 import { stripHtml } from "../utils/text.js";
 
@@ -75,7 +76,7 @@ export function registerNoteTools(server: McpServer): void {
         created_since: z.string().optional().describe("ISO-8601 timestamp; only notes created at or after this time"),
         updated_since: z.string().optional().describe("ISO-8601 timestamp; only notes updated at or after this time"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_notes response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_notes response, to fetch the next page"),
       },
     },
     async ({ matter_id, contact_id, created_since, updated_since, limit, page_token }) => {
@@ -101,11 +102,11 @@ export function registerNoteTools(server: McpServer): void {
         else params["contact_id"] = String(contact_id!);
         if (created_since) params["created_since"] = created_since;
         if (updated_since) params["updated_since"] = updated_since;
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/notes.json", params);
         const notes = (data.data ?? []) as any[];
-        const nextPageToken = notes.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = notes.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_notes",
@@ -136,8 +137,8 @@ export function registerNoteTools(server: McpServer): void {
             updated_at: n.updated_at,
           })),
           total_count: data.meta?.records ?? notes.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
         };
 
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };

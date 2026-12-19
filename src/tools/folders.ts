@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGet, clioGetAllPages, clioPost, ClioApiError, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 
 const FOLDER_LIST_FIELDS = "id,name,parent{id,type},created_at,matter{id,display_number}";
@@ -64,7 +65,7 @@ export function registerFolderTools(server: McpServer): void {
         parent_id: z.number().int().positive().optional().describe("List folders under this parent folder ID"),
         query: z.string().optional().describe("Full-text search string for folder names"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_folders response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_folders response, to fetch the next page"),
       },
     },
     async ({ matter_id, parent_id, query, limit, page_token }) => {
@@ -80,11 +81,11 @@ export function registerFolderTools(server: McpServer): void {
         if (matter_id) params["matter_id"] = String(matter_id);
         if (parent_id) params["parent_id"] = String(parent_id);
         if (query) params["query"] = query;
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/folders.json", params);
         const folders = data.data as any[];
-        const nextPageToken = folders.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = folders.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_folders",
@@ -103,8 +104,8 @@ export function registerFolderTools(server: McpServer): void {
             matter: f.matter ? { id: f.matter.id, display_number: f.matter.display_number } : null,
           })),
           total_count: data.meta?.records ?? folders.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
         };
 
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };

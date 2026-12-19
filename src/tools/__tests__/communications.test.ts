@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { encodeCursor } from "../../utils/cursor.js";
 
 const { mockClioGet, mockClioPost, mockClioPatch, mockFieldFallback, mockAppendAuditLog, mockExtractNextPageToken } = vi.hoisted(() => {
   const mockClioGet = vi.fn();
@@ -161,7 +162,7 @@ describe("list_communications", () => {
     });
     const out = parse(await handlers["list_communications"]({ limit: 1 }));
     expect(out.has_more).toBe(true);
-    expect(out.next_page_token).toBe("NEXT");
+    expect(out.next_cursor).toBe(encodeCursor("NEXT"));
   });
 
   it("says so when nothing matches", async () => {

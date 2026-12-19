@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGet, clioGetWithFieldFallback, clioPost, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 
 const ACTIVITY_FIELDS = "id,date,quantity_in_hours,price,total,note,matter{id,display_number},user{id,name}";
@@ -23,7 +24,7 @@ export function registerActivityTools(server: McpServer): void {
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — expenses on or before this date"),
         expense_type: z.enum(["ExpenseEntry", "HardCostEntry", "SoftCostEntry"]).default("ExpenseEntry").describe("Clio activity type to list"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_expenses response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_expenses response, to fetch the next page"),
       },
     },
     async ({ matter_id, user_id, start_date, end_date, expense_type, limit, page_token }) => {
@@ -38,11 +39,11 @@ export function registerActivityTools(server: McpServer): void {
         if (user_id) params["user_id"] = String(user_id);
         if (start_date) params["start_date"] = start_date;
         if (end_date) params["end_date"] = end_date;
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const { body: data, fields_warning } = await clioGetWithFieldFallback("/activities.json", params, EXPENSE_BASE_FIELDS);
         const entries = data.data as any[];
-        const nextPageToken = entries.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = entries.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_expenses",
@@ -66,8 +67,8 @@ export function registerActivityTools(server: McpServer): void {
             user: e.user ? { id: e.user.id, name: e.user.name } : null,
           })),
           total_count: data.meta?.records ?? entries.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
           ...(fields_warning && { fields_warning }),
         };
 
@@ -94,7 +95,7 @@ export function registerActivityTools(server: McpServer): void {
         start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — entries on or after this date"),
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — entries on or before this date"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_time_entries response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_time_entries response, to fetch the next page"),
       },
     },
     async ({ matter_id, start_date, end_date, limit, page_token }) => {
@@ -107,11 +108,11 @@ export function registerActivityTools(server: McpServer): void {
         if (matter_id) params["matter_id"] = String(matter_id);
         if (start_date) params["start_date"] = start_date;
         if (end_date) params["end_date"] = end_date;
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/activities.json", params);
         const entries = data.data as any[];
-        const nextPageToken = entries.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = entries.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_time_entries",
@@ -133,8 +134,8 @@ export function registerActivityTools(server: McpServer): void {
             user: e.user ? { id: e.user.id, name: e.user.name } : null,
           })),
           total_count: data.meta?.records ?? entries.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
         };
 
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };

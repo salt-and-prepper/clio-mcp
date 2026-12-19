@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGet, clioPost, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 
 const CALENDAR_FIELDS = "id,summary,description,start_at,end_at,matter{id,display_number},attendees{id,name}";
@@ -21,7 +22,7 @@ export function registerCalendarTools(server: McpServer): void {
         from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("ISO date (YYYY-MM-DD) — range start, inclusive"),
         to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("ISO date (YYYY-MM-DD) — range end, inclusive"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_calendar_entries response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_calendar_entries response, to fetch the next page"),
       },
     },
     async ({ from, to, limit, page_token }) => {
@@ -32,11 +33,11 @@ export function registerCalendarTools(server: McpServer): void {
           fields: CALENDAR_FIELDS,
           limit: String(limit),
         };
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/calendar_entries.json", params);
         const entries = data.data as any[];
-        const nextPageToken = entries.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = entries.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_calendar_entries",
@@ -56,8 +57,8 @@ export function registerCalendarTools(server: McpServer): void {
             attendees: (e.attendees ?? []).map((a: any) => ({ id: a.id, name: a.name })),
           })),
           total_count: data.meta?.records ?? entries.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
         };
 
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
@@ -74,17 +75,17 @@ export function registerCalendarTools(server: McpServer): void {
       description: "List calendars available in Clio — use the returned id as calendar_owner_id when creating entries",
       inputSchema: {
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_calendars response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_calendars response, to fetch the next page"),
       },
     },
     async ({ limit, page_token }) => {
       try {
         const params: Record<string, string> = { writeable: "true", fields: "id,name,type,color", limit: String(limit) };
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/calendars.json", params);
         const calendars = data.data as any[];
-        const nextPageToken = calendars.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = calendars.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_calendars",
@@ -100,8 +101,8 @@ export function registerCalendarTools(server: McpServer): void {
             type: c.type ?? null,
             color: c.color ?? null,
           })),
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
         };
 
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };

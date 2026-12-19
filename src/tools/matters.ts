@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGet, clioGetWithFieldFallback, clioPost, clioPatch, ClioApiError, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 import {
   CUSTOM_FIELD_VALUE_FIELDS,
@@ -87,7 +88,7 @@ export function registerMatterTools(server: McpServer): void {
       inputSchema: {
         status: z.enum(["open", "pending", "closed"]).optional().describe("Filter by matter status"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_matters response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_matters response, to fetch the next page"),
       },
     },
     async ({ status, limit, page_token }) => {
@@ -97,7 +98,7 @@ export function registerMatterTools(server: McpServer): void {
           limit: String(limit),
         };
         if (status) params["status"] = status;
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const { body: data, fields_warning } = await clioGetWithFieldFallback(
           "/matters.json",
@@ -105,7 +106,7 @@ export function registerMatterTools(server: McpServer): void {
           MATTER_LIST_BASE_FIELDS
         );
         const matters = data.data as any[];
-        const nextPageToken = matters.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = matters.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({ tool: "list_matters", args: { status, limit, page_token }, outcome: "success", result_count: matters?.length ?? 0 });
 
@@ -129,8 +130,8 @@ export function registerMatterTools(server: McpServer): void {
             custom_fields: customFields[i],
           })),
           total_count: data.meta?.records ?? matters.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
           ...notes,
           ...(fields_warning && { fields_warning }),
         };
@@ -170,7 +171,7 @@ export function registerMatterTools(server: McpServer): void {
         closed_before: ISO_DATE.optional().describe("YYYY-MM-DD; closed on or before"),
         updated_since: z.string().optional().describe("ISO-8601 date-time; only matters changed at or after it"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous search_matters response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous search_matters response, to fetch the next page"),
       },
     },
     async (args) => {
@@ -206,7 +207,7 @@ export function registerMatterTools(server: McpServer): void {
         if (originating_attorney_id) params["originating_attorney_id"] = String(originating_attorney_id);
         if (status) params["status"] = [...new Set(status)].join(",");
         if (updated_since) params["updated_since"] = updated_since;
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         // Date bounds are repeated `open_date[]`/`close_date[]` parameters, which a
         // single-valued params map can't carry, so they ride on the path's query.
@@ -219,7 +220,7 @@ export function registerMatterTools(server: McpServer): void {
 
         const { body: data, fields_warning } = await clioGetWithFieldFallback(path, params, MATTER_LIST_BASE_FIELDS);
         const matters = (data.data ?? []) as any[];
-        const nextPageToken = matters.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = matters.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({ tool: "search_matters", args: auditArgs, outcome: "success", result_count: matters.length });
 
@@ -241,8 +242,8 @@ export function registerMatterTools(server: McpServer): void {
             updated_at: m.updated_at ?? null,
           })),
           total_count: data.meta?.records ?? matters.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
           ...(fields_warning && { fields_warning }),
         };
 

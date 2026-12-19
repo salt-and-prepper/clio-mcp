@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGetWithFieldFallback, clioPatch, clioPost, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 import { stripHtml } from "../utils/text.js";
 
@@ -97,7 +98,7 @@ export function registerCommunicationTools(server: McpServer): void {
         received_since: z.string().optional().describe("ISO-8601 date-time; only communications on or after it"),
         received_before: z.string().optional().describe("ISO-8601 date-time; only communications on or before it"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_communications response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_communications response, to fetch the next page"),
       },
     },
     async ({ matter_id, contact_id, type, query, received_since, received_before, limit, page_token }) => {
@@ -115,7 +116,7 @@ export function registerCommunicationTools(server: McpServer): void {
         if (query) params["query"] = query;
         if (received_since) params["received_since"] = received_since;
         if (received_before) params["received_before"] = received_before;
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const { body: data, fields_warning } = await clioGetWithFieldFallback(
           "/communications.json",
@@ -123,7 +124,7 @@ export function registerCommunicationTools(server: McpServer): void {
           COMMUNICATION_BASE_FIELDS
         );
         const communications = (data.data ?? []) as any[];
-        const nextPageToken = communications.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = communications.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_communications",
@@ -147,8 +148,8 @@ export function registerCommunicationTools(server: McpServer): void {
             };
           }),
           total_count: data.meta?.records ?? communications.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
           ...(fields_warning && { fields_warning }),
         };
 

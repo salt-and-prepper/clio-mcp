@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { encodeCursor } from "../../utils/cursor.js";
 
 const { mockClioPost, mockClioGet, mockClioGetAllPages, mockAppendAuditLog, MockClioApiError } = vi.hoisted(() => {
   class MockClioApiError extends Error {
@@ -193,10 +194,10 @@ describe("list_folders", () => {
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.folders[0]).toMatchObject({ id: 100, name: "Discovery", parent: { id: 42, type: "Matter" } });
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 
-  it("reports has_more and next_page_token when a next page cursor is present", async () => {
+  it("reports has_more and next_cursor when a next page cursor is present", async () => {
     const manyFolders = Array.from({ length: 2 }, (_, i) => ({ ...MOCK_FOLDER, id: i }));
     mockClioGet.mockResolvedValue({
       data: manyFolders,
@@ -205,7 +206,7 @@ describe("list_folders", () => {
     const result = await handlers["list_folders"]({ matter_id: 42, limit: 2 }) as any;
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.has_more).toBe(true);
-    expect(parsed.next_page_token).toBe("abc123");
+    expect(parsed.next_cursor).toBe(encodeCursor("abc123"));
   });
 
   it("logs success with result_count", async () => {
@@ -229,7 +230,7 @@ describe("list_folders", () => {
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.folders).toEqual([]);
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 });
 

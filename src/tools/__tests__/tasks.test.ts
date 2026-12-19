@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { encodeCursor } from "../../utils/cursor.js";
 
 const { mockClioGet, mockClioPatch, mockAppendAuditLog } = vi.hoisted(() => ({
   mockClioGet: vi.fn(),
@@ -53,13 +54,13 @@ beforeEach(() => {
 // ─── list_tasks ───────────────────────────────────────────────────────────────
 
 describe("list_tasks", () => {
-  it("returns has_more: false and next_page_token: null on a short final page", async () => {
+  it("returns has_more: false and next_cursor: null on a short final page", async () => {
     mockClioGet.mockResolvedValue({ data: [TASK_FIXTURE], meta: { records: 1, paging: {} } });
     const handler = handlers.get("list_tasks")!;
     const result = await handler({ limit: 25 }) as any;
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 
   it("returns has_more: true and the extracted token when a next page cursor is present", async () => {
@@ -72,7 +73,7 @@ describe("list_tasks", () => {
     const result = await handler({ limit: 2 }) as any;
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.has_more).toBe(true);
-    expect(parsed.next_page_token).toBe("abc123");
+    expect(parsed.next_cursor).toBe(encodeCursor("abc123"));
   });
 
   it("forwards page_token into the outgoing request params when supplied", async () => {
@@ -92,7 +93,7 @@ describe("list_tasks", () => {
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.tasks).toEqual([]);
     expect(parsed.has_more).toBe(false);
-    expect(parsed.next_page_token).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGet, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 
 const RELATIONSHIP_FIELDS =
@@ -18,7 +19,7 @@ export function registerRelationshipTools(server: McpServer): void {
         page_token: z
           .string()
           .optional()
-          .describe("Cursor from a previous list_matter_relationships response to fetch the next page"),
+          .describe("next_cursor from a previous list_matter_relationships response, to fetch the next page"),
       },
     },
     async ({ matter_id, limit, page_token }) => {
@@ -28,11 +29,11 @@ export function registerRelationshipTools(server: McpServer): void {
           matter_id: String(matter_id),
           limit: String(limit),
         };
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/relationships.json", params);
         const relationships = (data.data ?? []) as any[];
-        const nextPageToken = relationships.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = relationships.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_matter_relationships",
@@ -65,8 +66,8 @@ export function registerRelationshipTools(server: McpServer): void {
               : null,
           })),
           total_count: data.meta?.records ?? relationships.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
         };
 
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };

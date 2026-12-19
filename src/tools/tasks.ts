@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import z from "zod";
 import { clioGet, clioPost, clioPatch, extractNextPageToken } from "../utils/clioClient.js";
+import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 
 const TASK_FIELDS = "id,name,priority,due_at,status,assignee{id,name},matter{id,display_number},reminders{id,notification_method}";
@@ -18,7 +19,7 @@ export function registerTaskTools(server: McpServer): void {
         due_date_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — tasks due on or after this date"),
         due_date_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — tasks due on or before this date"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
-        page_token: z.string().optional().describe("Cursor from a previous list_tasks response to fetch the next page"),
+        page_token: z.string().optional().describe("next_cursor from a previous list_tasks response, to fetch the next page"),
       },
     },
     async ({ matter_id, status, due_date_start, due_date_end, limit, page_token }) => {
@@ -28,11 +29,11 @@ export function registerTaskTools(server: McpServer): void {
         if (status) params["status"] = STATUS_MAP[status];
         if (due_date_start) params["due_at_from"] = due_date_start;
         if (due_date_end) params["due_at_to"] = due_date_end;
-        if (page_token) params["page_token"] = page_token;
+        if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/tasks.json", params);
         const tasks = data.data as any[];
-        const nextPageToken = tasks.length >= limit ? extractNextPageToken(data.meta) : null;
+        const nextCursor = tasks.length >= limit ? encodeCursor(extractNextPageToken(data.meta)) : null;
 
         await appendAuditLog({
           tool: "list_tasks",
@@ -56,8 +57,8 @@ export function registerTaskTools(server: McpServer): void {
               : null,
           })),
           total_count: data.meta?.records ?? tasks.length,
-          has_more: nextPageToken !== null,
-          next_page_token: nextPageToken,
+          has_more: nextCursor !== null,
+          next_cursor: nextCursor,
         };
 
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
