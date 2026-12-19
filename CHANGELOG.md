@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.6] - 2026-12-19
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.5, plus:
+
+### Fixed
+
+- `download_document` failed on every document with "Download failed (client
+  303)". In library mode (an MCP server without an export config) the fetch
+  path threw on the 303 Clio answers downloads with, even though the
+  downloader asked for `redirect: manual` to follow it itself, without the
+  bearer token.
+
+### Added
+
+- Clickable links into Clio's web app, on the region's host:
+  - `preview_url` on the documents `list_documents`, `get_document`,
+    `upload_document` and `download_document` return. It opens the document
+    in Clio's full-page preview within its folder.
+  - `web_url` on the folders `list_folders`, `folder_exists` and
+    `create_folder` return.
+  - `get_document` and `list_documents` now also return the document's
+    `parent` folder.
+
 ## [2.5.0-ellwood.5] - 2026-12-19
 
 Fork release (see FORK.md). Everything in 2.5.0-ellwood.4, plus:

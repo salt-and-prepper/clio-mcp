@@ -27,8 +27,8 @@ upstream; once upstream releases it, the fork drops its copy.
 - **Behaviour:** lists return `next_cursor` instead of `next_page_token`
   (Paperclip hides fields named like credentials), and writes that only add
   records carry `destructiveHint: false`.
-- **Not upstream yet:** the 2.5.0-ellwood.4 and .5 changes (lookups, list
-  filters, upload clean-up) were made on `ellwood` directly (no `feat/*`
+- **Not upstream yet:** the 2.5.0-ellwood.4 to .6 changes (lookups, list
+  filters, upload clean-up, download redirect fix, web links) were made on `ellwood` directly (no `feat/*`
   branch). They need splitting off upstream `main` if
   they are ever offered upstream.
 - **Dependencies:** zod 4 instead of zod 3 (an advisory fixed only in zod 4).

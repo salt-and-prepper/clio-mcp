@@ -6,17 +6,18 @@ import crypto from "crypto";
 import { clioGet, clioPost, clioPut, clioPatch, clioDelete, getClioBaseUrl, ClioApiError, extractNextPageToken } from "../utils/clioClient.js";
 import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
+import { documentPreviewUrl } from "../utils/webLinks.js";
 import { filesRoot, maxDownloadBytes, newRequestFolder, resolveUploadFile, safeFileName } from "../utils/fileExchange.js";
 import { downloadDocument } from "../export/download.js";
 
-const DOCUMENT_LIST_FIELDS = "id,name,content_type,size,created_at,updated_at,received_at,matter{id,display_number}";
+const DOCUMENT_LIST_FIELDS = "id,name,content_type,size,created_at,updated_at,received_at,parent{id,type},matter{id,display_number}";
 const DOCUMENT_ORDERS = ["updated_at(desc)", "received_at(desc)", "created_at(desc)", "name(asc)", "id(desc)"] as const;
 
 const DOCUMENT_DETAIL_FIELDS =
-  "id,name,content_type,size,created_at,matter{id,display_number},latest_document_version{uuid,created_at,size}";
+  "id,name,content_type,size,created_at,parent{id,type},matter{id,display_number},latest_document_version{uuid,created_at,size}";
 
 const DOWNLOAD_FIELDS =
-  "id,name,content_type,size,matter{id,display_number},latest_document_version{uuid,size}";
+  "id,name,content_type,size,parent{id,type},matter{id,display_number},latest_document_version{uuid,size}";
 
 const PART_SIZE = 10 * 1024 * 1024; // 10 MB — above S3's 5 MB minimum
 const MAX_PARTS_PER_REQUEST = 50;
@@ -129,7 +130,9 @@ export function registerDocumentTools(server: McpServer): void {
             created_at: d.created_at,
             updated_at: d.updated_at ?? null,
             received_at: d.received_at ?? null,
+            parent: d.parent ? { id: d.parent.id, type: d.parent.type } : null,
             matter: d.matter ? { id: d.matter.id, display_number: d.matter.display_number } : null,
+            preview_url: documentPreviewUrl(d.parent, d.id),
           })),
           total_count: data.meta?.records ?? docs.length,
           has_more: nextCursor !== null,
@@ -174,9 +177,11 @@ export function registerDocumentTools(server: McpServer): void {
           content_type: doc.content_type,
           size: doc.size,
           created_at: doc.created_at,
+          parent: doc.parent ? { id: doc.parent.id, type: doc.parent.type } : null,
           matter: doc.matter ? { id: doc.matter.id, display_number: doc.matter.display_number } : null,
           latest_version_uuid: versionUuid,
           download_url,
+          preview_url: documentPreviewUrl(doc.parent, doc.id),
         };
 
         await appendAuditLog({ tool: "get_document", args: { document_id }, outcome: "success" });
@@ -264,6 +269,7 @@ export function registerDocumentTools(server: McpServer): void {
           document_id,
           version_uuid: versionUuid,
           matter: doc.matter ? { id: doc.matter.id, display_number: doc.matter.display_number } : null,
+          preview_url: documentPreviewUrl(doc.parent, document_id),
         };
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
       } catch (err: any) {
@@ -319,7 +325,7 @@ export function registerDocumentTools(server: McpServer): void {
 
         const firstBatch = allParts.slice(0, MAX_PARTS_PER_REQUEST);
         const createResp = await clioPost(
-          "/documents.json?fields=id,latest_document_version{uuid,put_headers,multiparts}",
+          "/documents.json?fields=id,parent{id,type},latest_document_version{uuid,put_headers,multiparts}",
           {
             data: {
               name: docName,
@@ -389,7 +395,14 @@ export function registerDocumentTools(server: McpServer): void {
         return {
           content: [{
             type: "text",
-            text: JSON.stringify({ document_id: docId, name: docName, uuid, parts: allParts.length }, null, 2),
+            text: JSON.stringify({
+              document_id: docId,
+              name: docName,
+              uuid,
+              parts: allParts.length,
+              parent: createResp.data.parent ? { id: createResp.data.parent.id, type: createResp.data.parent.type } : null,
+              preview_url: documentPreviewUrl(createResp.data.parent, docId),
+            }, null, 2),
           }],
         };
       } catch (err: any) {

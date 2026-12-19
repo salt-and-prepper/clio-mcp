@@ -397,7 +397,7 @@ You should see your Clio user ID and token expiry time.
 
 Claude selects and calls these tools automatically based on your questions. You do not need to invoke them by name.
 
-List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page_token` to fetch the next page. The cursor wraps Clio's page token, so hosts that hide result fields named like credentials (`*_token`) don't break paging.
+List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page_token` to fetch the next page. Documents carry a `preview_url` and folders a `web_url`: links into Clio's web app, on your region's host, for people to click. The cursor wraps Clio's page token, so hosts that hide result fields named like credentials (`*_token`) don't break paging.
 
 ### Auth (3 tools)
 
@@ -448,7 +448,7 @@ List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page
 | Tool | Inputs | What it does |
 |---|---|---|
 | `list_documents` | `matter_id`, `parent_id`, `query`, `updated_since`, `order`, `limit`, `page_token` | Lists or full-text searches documents, optionally only those changed since a time and sorted (e.g. `received_at(desc)`); at least one of `matter_id`, `parent_id`, `query` or `updated_since` is required; returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
-| `get_document` | `document_id` | Returns document metadata and a direct download URL |
+| `get_document` | `document_id` | Returns document metadata, its parent folder, a direct download URL and a `preview_url` (opens the document in Clio's full-page preview, in its folder) |
 | `download_document` | `document_id`, `version_uuid` | Saves the document (latest version by default) into a new folder under `CLIO_FILES_DIR` and returns its path; refuses files over `CLIO_FILES_MAX_BYTES` (default 100 MB) |
 | `get_upload_folder` | none | Creates a new, empty folder under `CLIO_FILES_DIR` for a file to upload |
 | `upload_document` | `file_path`, `matter_id` or `folder_id`, `name`, `content_type` | Uploads a file to a matter or folder using Clio's multipart S3 upload flow; with `CLIO_FILES_DIR` set, the file must be inside the caller's own folder there; if sending the content fails, it removes the empty document Clio created |

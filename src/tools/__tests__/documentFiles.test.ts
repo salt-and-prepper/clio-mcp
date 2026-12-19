@@ -86,6 +86,7 @@ describe("download_document", () => {
   const DOC = {
     id: 7, name: "Expert report: Young/et al.pdf", content_type: "application/pdf", size: 8,
     matter: { id: 42, display_number: "00042-Young" },
+    parent: { id: 518097791, type: "Folder" },
     latest_document_version: { uuid: "123e4567-e89b-12d3-a456-426614174000", size: 8 },
   };
 
@@ -97,6 +98,7 @@ describe("download_document", () => {
     expect(await fs.readFile(out.path, "utf8")).toBe("PDFBYTES");
     expect(out).toMatchObject({ bytes: 8, document_id: 7, version_uuid: DOC.latest_document_version.uuid, content_type: "application/pdf" });
     expect(mockDownload).toHaveBeenCalledWith(expect.objectContaining({ documentId: 7, versionUuid: DOC.latest_document_version.uuid, expectedSize: 8 }));
+    expect(out.preview_url).toMatch(/\/document_management\/folders\/518097791\?source=matter_documents&dms_page=matter_documents&preview=7$/);
   });
 
   it("gives every download its own folder, even for the same document", async () => {
@@ -140,7 +142,7 @@ describe("download_document", () => {
 
 describe("upload_document with file exchange", () => {
   function stubClio() {
-    mockClioPost.mockResolvedValue({ data: { id: 55, latest_document_version: { uuid: "u", multiparts: [{ part_number: 1, put_url: "https://storage.example/p1", put_headers: [] }] } } });
+    mockClioPost.mockResolvedValue({ data: { id: 55, parent: { id: 9, type: "Folder" }, latest_document_version: { uuid: "u", multiparts: [{ part_number: 1, put_url: "https://storage.example/p1", put_headers: [] }] } } });
     mockClioPatch.mockResolvedValue({ data: {} });
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200 }) as any;
   }
@@ -152,7 +154,8 @@ describe("upload_document with file exchange", () => {
       await fs.writeFile(path.join(folder, "CLIENTLETTER.pdf"), "abc");
       return json(await handlers["upload_document"]({ file_path: path.join(folder, "CLIENTLETTER.pdf"), matter_id: 42 }));
     });
-    expect(out).toMatchObject({ document_id: 55, name: "CLIENTLETTER.pdf" });
+    expect(out).toMatchObject({ document_id: 55, name: "CLIENTLETTER.pdf", parent: { id: 9, type: "Folder" } });
+    expect(out.preview_url).toMatch(/\/document_management\/folders\/9\?.*&preview=55$/);
     expect(mockClioPost.mock.calls[0][1].data.parent).toEqual({ id: 42, type: "Matter" });
     expect(audited()).not.toContain("CLIENTLETTER");
   });

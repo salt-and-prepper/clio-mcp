@@ -3,6 +3,7 @@ import z from "zod";
 import { clioGet, clioGetAllPages, clioPost, ClioApiError, extractNextPageToken } from "../utils/clioClient.js";
 import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
+import { folderWebUrl } from "../utils/webLinks.js";
 
 const FOLDER_LIST_FIELDS = "id,name,parent{id,type},created_at,matter{id,display_number}";
 
@@ -102,6 +103,7 @@ export function registerFolderTools(server: McpServer): void {
             parent: f.parent ? { id: f.parent.id, type: f.parent.type } : null,
             created_at: f.created_at,
             matter: f.matter ? { id: f.matter.id, display_number: f.matter.display_number } : null,
+            web_url: folderWebUrl(f.id),
           })),
           total_count: data.meta?.records ?? folders.length,
           has_more: nextCursor !== null,
@@ -149,7 +151,7 @@ export function registerFolderTools(server: McpServer): void {
         const result = {
           exists: match !== null,
           folder: match
-            ? { id: match.id, name: match.name, parent: match.parent ? { id: match.parent.id, type: match.parent.type } : null }
+            ? { id: match.id, name: match.name, parent: match.parent ? { id: match.parent.id, type: match.parent.type } : null, web_url: folderWebUrl(match.id) }
             : null,
         };
 
@@ -209,6 +211,7 @@ export function registerFolderTools(server: McpServer): void {
                     id: existing.id,
                     name: existing.name,
                     parent: existing.parent ? { id: existing.parent.id, type: existing.parent.type } : null,
+                    web_url: folderWebUrl(existing.id),
                   },
                 }, null, 2),
               }],
@@ -239,6 +242,7 @@ export function registerFolderTools(server: McpServer): void {
                 id: folder.id,
                 name: folder.name,
                 parent: folder.parent ? { id: folder.parent.id, type: folder.parent.type } : null,
+                web_url: folderWebUrl(folder.id),
               },
             }, null, 2),
           }],

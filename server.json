@@ -7,12 +7,12 @@
     "url": "https://github.com/oktopeak/clio-mcp",
     "source": "github"
   },
-  "version": "2.5.0-ellwood.5",
+  "version": "2.5.0-ellwood.6",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@oktopeak/clio-mcp",
-      "version": "2.5.0-ellwood.5",
+      "version": "2.5.0-ellwood.6",
       "transport": {
         "type": "stdio"
       },
@@ -85,7 +85,7 @@
     {
       "registryType": "npm",
       "identifier": "@oktopeak/clio-mcp",
-      "version": "2.5.0-ellwood.5",
+      "version": "2.5.0-ellwood.6",
       "transport": {
         "type": "stdio"
       },
