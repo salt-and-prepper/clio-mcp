@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.7] - 2026-12-19
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.6, plus:
+
+### Added
+
+- Billing and trust reads:
+  - `list_bills`: filter by state, overdue, client, matter, issue and due
+    dates, with Clio's sort orders. Each bill carries its balance and days
+    overdue.
+  - `get_bill`: one bill.
+  - `unpaid_bills_by_age`: aging buckets (not yet due, 1-30, 31-60, 61-90,
+    over 90 days) firm-wide or per client, matter or attorney, plus the
+    clients owing most.
+  - `get_trust_balances`: a matter's or client's account balances and the
+    trust total.
+  - `list_payments`: payments applied to bills (Clio allocations).
+- Clio's API has no endpoint that lists trust requests.
+
 ## [2.5.0-ellwood.6] - 2026-12-19
 
 Fork release (see FORK.md). Everything in 2.5.0-ellwood.5, plus:
