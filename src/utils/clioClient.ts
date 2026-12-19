@@ -287,6 +287,10 @@ async function clioFetch(url: string, init: RequestInit): Promise<Response> {
       throw new Error(`Clio rate limit exceeded after ${attempt} retries (${Math.round(totalWaited)}ms total wait).`);
     }
 
+    // A caller that asked for redirect: "manual" (document downloads) follows the
+    // redirect itself, without the bearer token; hand it the 3xx response.
+    if (init.redirect === "manual" && res.status >= 300 && res.status < 400) return res;
+
     if (!res.ok) {
       const msg = errorMessageFromBody(await res.text());
       throw new ClioApiError(res.status, `Clio API error ${res.status} on ${url}: ${msg}`);

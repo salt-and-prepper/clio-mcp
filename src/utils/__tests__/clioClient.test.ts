@@ -15,7 +15,7 @@ vi.mock("../clioRegion.js", () => ({
   getClioApiBaseUrl: vi.fn().mockReturnValue("https://app.clio.com/api/v4"),
 }));
 
-import { clioGet, clioGetAllPages, clioGetWithFieldFallback, ClioApiError } from "../clioClient.js";
+import { clioGet, clioGetAllPages, clioGetWithFieldFallback, clioRawGet, ClioApiError } from "../clioClient.js";
 
 function jsonResponse(body: unknown, init?: { status?: number; headers?: Record<string, string> }) {
   return new Response(JSON.stringify(body), {
@@ -263,5 +263,38 @@ describe("clioGetWithFieldFallback", () => {
 
     await expect(clioGetWithFieldFallback("/matters.json", { fields: FULL }, BASE)).rejects.toThrow(ClioApiError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The library path (no export config: the MCP server) used to throw on the 303
+// Clio answers document downloads with, so download_document always failed.
+describe("clioRawGet without an export config", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("hands a manual redirect back to the caller instead of throwing", async () => {
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 303, headers: { Location: "https://storage.example/blob" } }));
+    const res = await clioRawGet("/documents/1/download", { redirect: "manual" });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("https://storage.example/blob");
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.redirect).toBe("manual");
+  });
+
+  it("still throws on errors with a manual redirect", async () => {
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: { message: "nope" } }, { status: 404 }));
+    await expect(clioRawGet("/documents/1/download", { redirect: "manual" })).rejects.toBeInstanceOf(ClioApiError);
+  });
+
+  it("does not hand a 3xx back to callers that didn't ask for manual redirects", async () => {
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 303, headers: { Location: "https://storage.example/blob" } }));
+    await expect(clioGet("/documents/1.json")).rejects.toBeInstanceOf(ClioApiError);
   });
 });
