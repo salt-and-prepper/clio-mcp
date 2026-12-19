@@ -4,11 +4,12 @@ import { clioGetWithFieldFallback, extractNextPageToken } from "../utils/clioCli
 import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 
-// Lookups for the IDs other tools ask for: practice_area_id on create_matter and
+// Lookups for the IDs other tools ask for (fields and order checked against Clio's
+// OpenAPI spec, docs.developers.clio.com/openapi.json, 2026-12-19): practice_area_id on create_matter and
 // update_matter, activity_description_id on log_time_entry and create_activity.
 const PRACTICE_AREA_FIELDS = "id,name,code,category";
 const PRACTICE_AREA_BASE_FIELDS = "id,name";
-const ACTIVITY_DESCRIPTION_FIELDS = "id,name,visible_to_co_counsel,default,rate{amount,type}";
+const ACTIVITY_DESCRIPTION_FIELDS = "id,name,type,category_type,default,visible_to_co_counsel,accessible_to_user,utbms_task_name";
 const ACTIVITY_DESCRIPTION_BASE_FIELDS = "id,name";
 
 function pageEnvelope(rows: any[], limit: number, meta: any) {
@@ -30,7 +31,7 @@ export function registerLookupTools(server: McpServer): void {
     async ({ limit, page_token }) => {
       const args = { limit, page_token };
       try {
-        const params: Record<string, string> = { fields: PRACTICE_AREA_FIELDS, limit: String(limit) };
+        const params: Record<string, string> = { fields: PRACTICE_AREA_FIELDS, limit: String(limit), order: "name(asc)" };
         if (page_token) params.page_token = decodeCursor(page_token);
         const { body: data, fields_warning } = await clioGetWithFieldFallback("/practice_areas.json", params, PRACTICE_AREA_BASE_FIELDS);
         const rows = (data.data ?? []) as any[];
@@ -70,9 +71,11 @@ export function registerLookupTools(server: McpServer): void {
           activity_descriptions: rows.map((a) => ({
             id: a.id,
             name: a.name,
+            type: a.type ?? null,
+            category_type: a.category_type ?? null,
             default: a.default ?? null,
-            visible_to_co_counsel: a.visible_to_co_counsel ?? null,
-            rate: a.rate ? { amount: a.rate.amount ?? null, type: a.rate.type ?? null } : null,
+            accessible_to_user: a.accessible_to_user ?? null,
+            utbms_task_name: a.utbms_task_name ?? null,
           })),
           ...pageEnvelope(rows, limit, data.meta),
           ...(fields_warning ? { fields_warning } : {}),

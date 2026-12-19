@@ -533,7 +533,7 @@ List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page
 | Tool | Inputs | What it does |
 |---|---|---|
 | `list_practice_areas` | `limit`, `page_token` | Lists the firm's practice areas with their IDs and codes, for `practice_area_id` on `create_matter`, `update_matter` and `search_matters` |
-| `list_activity_descriptions` | `limit`, `page_token` | Lists the firm's activity descriptions (billing codes) with their IDs and rates, for `activity_description_id` on `log_time_entry` and `create_activity` |
+| `list_activity_descriptions` | `limit`, `page_token` | Lists the firm's activity descriptions (billing codes) with their IDs and types, for `activity_description_id` on `log_time_entry` and `create_activity` |
 
 ### Audit log (1 tool)
 

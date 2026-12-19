@@ -33,6 +33,7 @@ describe("list_practice_areas", () => {
     expect(path).toBe("/practice_areas.json");
     expect(params.fields).toContain("code");
     expect(reduced).toBe("id,name");
+    expect(params.order).toBe("name(asc)");
   });
 
   it("pages with next_cursor and decodes it back", async () => {
@@ -53,9 +54,9 @@ describe("list_activity_descriptions", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("lists billing codes with ids and rates", async () => {
-    mockFallbackGet.mockResolvedValue({ body: { data: [{ id: 8, name: "Research", default: false, rate: { amount: 250, type: "Rate" } }], meta: { records: 1 } } });
+    mockFallbackGet.mockResolvedValue({ body: { data: [{ id: 8, name: "Research", type: "clio", category_type: "Hourly", default: false, accessible_to_user: true }], meta: { records: 1 } } });
     const out = json(await handlers["list_activity_descriptions"]({ limit: 200 }));
-    expect(out.activity_descriptions).toEqual([{ id: 8, name: "Research", default: false, visible_to_co_counsel: null, rate: { amount: 250, type: "Rate" } }]);
+    expect(out.activity_descriptions).toEqual([{ id: 8, name: "Research", type: "clio", category_type: "Hourly", default: false, accessible_to_user: true, utbms_task_name: null }]);
     expect(mockFallbackGet.mock.calls[0][0]).toBe("/activity_descriptions.json");
   });
 
