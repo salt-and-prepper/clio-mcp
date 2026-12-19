@@ -3,10 +3,11 @@ import fs from "fs/promises";
 import os from "os";
 import path from "path";
 
-const { mockClioGet, mockClioPost, mockClioPatch, mockAppendAuditLog, mockDownload } = vi.hoisted(() => ({
+const { mockClioGet, mockClioPost, mockClioPatch, mockClioDelete, mockAppendAuditLog, mockDownload } = vi.hoisted(() => ({
   mockClioGet: vi.fn(),
   mockClioPost: vi.fn(),
   mockClioPatch: vi.fn(),
+  mockClioDelete: vi.fn(),
   mockAppendAuditLog: vi.fn().mockResolvedValue(undefined),
   mockDownload: vi.fn(),
 }));
@@ -16,6 +17,7 @@ vi.mock("../../utils/clioClient.js", () => ({
   clioPost: mockClioPost,
   clioPut: vi.fn(),
   clioPatch: mockClioPatch,
+  clioDelete: mockClioDelete,
   getClioBaseUrl: () => "https://ca.app.clio.com/api/v4",
   ClioApiError: class extends Error {
     constructor(public statusCode: number, message: string) { super(message); }
@@ -184,6 +186,34 @@ describe("upload_document with file exchange", () => {
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toContain("must be inside");
     expect(mockClioPost).not.toHaveBeenCalled();
+  });
+
+  it("removes the empty Clio document when sending the content fails", async () => {
+    stubClio();
+    globalThis.fetch = vi.fn().mockRejectedValue(new TypeError("fetch failed")) as any;
+    mockClioDelete.mockResolvedValue(undefined);
+    const r = await asTask("issue-a", async () => {
+      const { folder } = json(await handlers["get_upload_folder"]({}));
+      await fs.writeFile(path.join(folder, "a.pdf"), "abc");
+      return handlers["upload_document"]({ file_path: path.join(folder, "a.pdf"), matter_id: 42 });
+    });
+    expect(r.isError).toBe(true);
+    expect(mockClioDelete).toHaveBeenCalledWith("/documents/55.json");
+    expect(r.content[0].text).toContain("the empty Clio document was removed");
+    expect(mockClioPatch).not.toHaveBeenCalled();
+  });
+
+  it("says which document may remain when it can't remove it", async () => {
+    stubClio();
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 403 }) as any;
+    mockClioDelete.mockRejectedValue(new Error("Clio API error 403"));
+    const r = await asTask("issue-a", async () => {
+      const { folder } = json(await handlers["get_upload_folder"]({}));
+      await fs.writeFile(path.join(folder, "a.pdf"), "abc");
+      return handlers["upload_document"]({ file_path: path.join(folder, "a.pdf"), matter_id: 42 });
+    });
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toContain("id 55, may remain");
   });
 
   it("refuses the connector's own files", async () => {

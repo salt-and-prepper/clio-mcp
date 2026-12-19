@@ -3,7 +3,7 @@ import z from "zod";
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
-import { clioGet, clioPost, clioPut, clioPatch, getClioBaseUrl, ClioApiError, extractNextPageToken } from "../utils/clioClient.js";
+import { clioGet, clioPost, clioPut, clioPatch, clioDelete, getClioBaseUrl, ClioApiError, extractNextPageToken } from "../utils/clioClient.js";
 import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 import { filesRoot, maxDownloadBytes, newRequestFolder, resolveUploadFile, safeFileName } from "../utils/fileExchange.js";
@@ -328,38 +328,48 @@ export function registerDocumentTools(server: McpServer): void {
         const version = createResp.data.latest_document_version;
         const uuid: string = version.uuid;
 
-        for (const multipart of version.multiparts as any[]) {
-          const desc = firstBatch.find((p) => p.part_number === multipart.part_number)!;
-          const partHeaders = multipart.put_headers ?? [];
-          await putPartToS3(file_path, desc.offset, desc.content_length, multipart.put_url, partHeaders);
-        }
-
-        let batchStart = MAX_PARTS_PER_REQUEST;
-        while (batchStart < allParts.length) {
-          const batch = allParts.slice(batchStart, batchStart + MAX_PARTS_PER_REQUEST);
-          const batchResp = await clioPut(
-            `/document_versions/${uuid}.json?fields=uuid,put_headers,multiparts`,
-            {
-              data: {
-                uuid,
-                fully_uploaded: false,
-                multiparts: batch.map(({ part_number, content_length, content_md5 }) => ({
-                  part_number, content_length, content_md5,
-                })),
-              },
-            }
-          );
-          for (const multipart of batchResp.data.multiparts as any[]) {
-            const desc = batch.find((p) => p.part_number === multipart.part_number)!;
+        // Clio creates the document record before the content arrives. If sending the
+        // content fails, remove that record so a failed upload leaves no empty document.
+        try {
+          for (const multipart of version.multiparts as any[]) {
+            const desc = firstBatch.find((p) => p.part_number === multipart.part_number)!;
             const partHeaders = multipart.put_headers ?? [];
             await putPartToS3(file_path, desc.offset, desc.content_length, multipart.put_url, partHeaders);
           }
-          batchStart += MAX_PARTS_PER_REQUEST;
-        }
 
-        await clioPatch(`/documents/${docId}.json?fields=id,latest_document_version{fully_uploaded}`, {
-          data: { uuid, fully_uploaded: "true" },
-        });
+          let batchStart = MAX_PARTS_PER_REQUEST;
+          while (batchStart < allParts.length) {
+            const batch = allParts.slice(batchStart, batchStart + MAX_PARTS_PER_REQUEST);
+            const batchResp = await clioPut(
+              `/document_versions/${uuid}.json?fields=uuid,put_headers,multiparts`,
+              {
+                data: {
+                  uuid,
+                  fully_uploaded: false,
+                  multiparts: batch.map(({ part_number, content_length, content_md5 }) => ({
+                    part_number, content_length, content_md5,
+                  })),
+                },
+              }
+            );
+            for (const multipart of batchResp.data.multiparts as any[]) {
+              const desc = batch.find((p) => p.part_number === multipart.part_number)!;
+              const partHeaders = multipart.put_headers ?? [];
+              await putPartToS3(file_path, desc.offset, desc.content_length, multipart.put_url, partHeaders);
+            }
+            batchStart += MAX_PARTS_PER_REQUEST;
+          }
+
+          await clioPatch(`/documents/${docId}.json?fields=id,latest_document_version{fully_uploaded}`, {
+            data: { uuid, fully_uploaded: "true" },
+          });
+        } catch (sendErr: any) {
+          const removed = await clioDelete(`/documents/${docId}.json`).then(() => true, () => false);
+          throw new Error(
+            `${sendErr?.message ?? sendErr}` +
+              (removed ? " (the empty Clio document was removed)" : ` (an empty Clio document, id ${docId}, may remain)`),
+          );
+        }
 
         await appendAuditLog({
           tool: "upload_document",
