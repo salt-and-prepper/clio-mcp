@@ -164,6 +164,11 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   create_activity: ["type", "date", "matter_id", "quantity_in_hours", "price", "non_billable", "no_charge", "activity_description_id", "user_id", "tax_setting"],
   // billing
   get_billing_summary: ["matter_id"],
+  list_bills: ["state", "overdue_only", "client_id", "matter_id", "issued_after", "issued_before", "due_after", "due_before", "order", "limit", "page_token"],
+  get_bill: ["bill_id"],
+  unpaid_bills_by_age: ["client_id", "matter_id", "responsible_attorney_id", "top_clients"],
+  get_trust_balances: ["matter_id", "contact_id"],
+  list_payments: ["bill_id", "contact_id", "matter_id", "updated_since", "order", "limit", "page_token"],
   // notes (never subject or body)
   create_note: ["matter_id"],
   list_notes: ["matter_id", "contact_id", "created_since", "updated_since", "limit", "page_token"],

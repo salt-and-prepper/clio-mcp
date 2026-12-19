@@ -120,6 +120,11 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   create_activity: { title: "Create activity", readOnly: false, destructive: false },
   // billing
   get_billing_summary: { title: "Get billing summary", readOnly: true },
+  list_bills: { title: "List bills", readOnly: true },
+  get_bill: { title: "Get bill", readOnly: true },
+  unpaid_bills_by_age: { title: "Unpaid bills by age", readOnly: true },
+  get_trust_balances: { title: "Get trust balances", readOnly: true },
+  list_payments: { title: "List payments", readOnly: true },
   // notes
   create_note: { title: "Create note", readOnly: false, destructive: false },
   list_notes: { title: "List notes", readOnly: true },
