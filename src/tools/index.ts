@@ -138,6 +138,7 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   list_practice_areas: { title: "List practice areas", readOnly: true },
   list_activity_descriptions: { title: "List activity descriptions", readOnly: true },
   get_user: { title: "Get user", readOnly: true },
+  get_current_user: { title: "Who am I (current Clio user)", readOnly: true },
   // audit
   export_audit_log: { title: "Export audit log", readOnly: true },
 };

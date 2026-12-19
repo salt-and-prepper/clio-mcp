@@ -182,6 +182,7 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   list_practice_areas: ["limit", "page_token"],
   list_activity_descriptions: ["limit", "page_token"],
   get_user: ["user_id"],
+  get_current_user: [],
   // audit
   export_audit_log: ["date_from", "date_to", "matter_id", "limit", "offset"],
   // the export command (not an MCP tool): record types and counts only, never ids, names or paths

@@ -9,7 +9,19 @@ const { mockClioGet, mockAppendAuditLog } = vi.hoisted(() => ({
 
 vi.mock("../../utils/clioClient.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../utils/clioClient.js")>();
-  return { ...actual, clioGet: mockClioGet };
+  return {
+    ...actual,
+    clioGet: mockClioGet,
+    // The real helper calls the module's own clioGet; this one mirrors it on the mock.
+    clioGetWithFieldFallback: async (path: string, params: Record<string, string>, fallback: string) => {
+      try {
+        return { body: await mockClioGet(path, params) };
+      } catch (err: any) {
+        if (!(err instanceof actual.ClioApiError && err.statusCode === 400 && /is not a valid field/i.test(err.message))) throw err;
+        return { body: await mockClioGet(path, { ...params, fields: fallback }), fields_warning: "retried without expansions" };
+      }
+    },
+  };
 });
 
 vi.mock("../../utils/auditLog.js", () => ({
@@ -210,5 +222,63 @@ describe("get_user", () => {
       expect.objectContaining({ tool: "get_user", outcome: "error", error_message: "Connection refused" })
     );
     expect(result.isError).toBe(true);
+  });
+});
+
+describe("get_current_user", () => {
+  let handlers: Record<string, Function>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAppendAuditLog.mockResolvedValue(undefined);
+    handlers = buildHandlers();
+  });
+
+  const WHO = {
+    id: 345, name: "Pat Lawyer", first_name: "Pat", last_name: "Lawyer", initials: "PL",
+    email: "pat@example.com", enabled: true, account_owner: false, subscription_type: "Attorney",
+    roles: ["admin"], time_zone: "Eastern Time (US & Canada)", default_calendar_id: 901,
+    account: { id: 77, name: "Example LLP" }, job_title: { id: 3, name: "Associate" },
+    groups: [{ id: 5, name: "Litigation", type: "user_group" }],
+    default_activity_description: { id: 8, name: "Research" },
+  };
+
+  it("asks who_am_i with the expansions and returns the user, account and attribution", async () => {
+    mockClioGet.mockResolvedValue({ data: WHO });
+    const res = await handlers["get_current_user"]({});
+    const [path, params] = mockClioGet.mock.calls[0];
+    expect(path).toBe("/users/who_am_i.json");
+    expect(params.fields).toContain("account{id,name}");
+    expect(params.fields).toContain("default_calendar_id");
+    const out = JSON.parse(res.content[0].text);
+    expect(out.user).toMatchObject({ id: 345, name: "Pat Lawyer", initials: "PL", subscription_type: "Attorney",
+      roles: ["admin"], default_calendar_id: 901, job_title: { id: 3, name: "Associate" },
+      groups: [{ id: 5, name: "Litigation", type: "user_group" }], default_activity_description: { id: 8, name: "Research" } });
+    expect(out.account).toEqual({ id: 77, name: "Example LLP" });
+    expect(out.attribution).toContain("author of notes");
+    expect(out.attribution).toContain("calendar_owner_id");
+    expect(out.fields_warning).toBeUndefined();
+    expect(mockAppendAuditLog).toHaveBeenCalledWith({ tool: "get_current_user", args: {}, outcome: "success", clio_user_id: "345" });
+  });
+
+  it("falls back to the base fields when Clio rejects an expansion", async () => {
+    mockClioGet
+      .mockRejectedValueOnce(new ClioApiError(400, "Clio API error 400: account is not a valid field"))
+      .mockResolvedValueOnce({ data: { id: 345, name: "Pat Lawyer" } });
+    const res = await handlers["get_current_user"]({});
+    expect(mockClioGet).toHaveBeenCalledTimes(2);
+    expect(mockClioGet.mock.calls[1][1].fields).not.toContain("account{");
+    const out = JSON.parse(res.content[0].text);
+    expect(out.user.id).toBe(345);
+    expect(out.account).toBeNull();
+    expect(out.user.groups).toEqual([]);
+    expect(out.fields_warning).toBeTruthy();
+  });
+
+  it("explains a 403", async () => {
+    mockClioGet.mockRejectedValue(new ClioApiError(403, "Forbidden"));
+    const res = await handlers["get_current_user"]({});
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain("may lack permission to read users");
   });
 });
