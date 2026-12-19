@@ -19,8 +19,17 @@ upstream; once upstream releases it, the fork drops its copy.
 
 - **Tools:** Clio Communications (logged emails and phone calls):
   `list_communications` and `get_communication` (reads), and
-  `create_communication` and `update_communication` (writes; no delete); and
-  `search_matters` (find matters by text and filters). See `CHANGELOG.md`.
+  `create_communication` and `update_communication` (writes; no delete);
+  `search_matters` (find matters by text and filters); and file exchange with
+  the caller through a shared folder (`download_document`,
+  `get_upload_folder`, `upload_document` limited to the caller's folder). See
+  `CHANGELOG.md`.
+- **Behaviour:** lists return `next_cursor` instead of `next_page_token`
+  (Paperclip hides fields named like credentials), and writes that only add
+  records carry `destructiveHint: false`.
+- **Not upstream yet:** the 2.5.0-ellwood.4 changes were made on `ellwood`
+  directly (no `feat/*` branch). They need splitting off upstream `main` if
+  they are ever offered upstream.
 - **Dependencies:** zod 4 instead of zod 3 (an advisory fixed only in zod 4).
 - **Package:** published as `@salt-and-prepper/clio-mcp`, never to npm. The
   release attaches the `npm pack` tarball, `SHA256SUMS`, `SHA512SUMS` and

@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.4] - 2026-12-19
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.3, plus:
+
+### Added
+
+- File exchange with the caller (`CLIO_FILES_DIR`, a folder mounted at the
+  same path on the connector and its caller). Each request gets its own
+  folder, `<root>/<scope>/<UTC time>-<random>/`, where the scope is set by the
+  host (`SessionContext.filesScope`, for example one per task).
+  - `download_document` saves a document (the latest version unless
+    `version_uuid` is given) and returns its path. It is capped by
+    `CLIO_FILES_MAX_BYTES` (default 100 MB).
+  - `get_upload_folder` returns a new, empty folder for a file to upload.
+- `upload_document` can file into a Clio folder (`folder_id`) as well as a
+  matter.
+
+### Changed
+
+- List tools return the next page marker as `next_cursor` (an opaque `c1_…`
+  value wrapping Clio's page token) instead of `next_page_token`. Pass it back
+  as `page_token`, which also still accepts a raw Clio token. Paperclip's tool
+  gateway hides any result field whose name ends in "token", so lists used to
+  stop at their first page there.
+- `create_note`, `create_task`, `complete_task`, `log_time_entry`,
+  `create_activity` and `create_calendar_entry` carry `destructiveHint: false`,
+  because they only add records. Hosts such as Paperclip then treat them as
+  ordinary writes instead of destructive ones.
+- With `CLIO_FILES_DIR` set, `upload_document` reads only regular files inside
+  the caller's own scope folder, after resolving symlinks. It no longer passes
+  the file path or name to the audit call.
+
 ## [2.5.0-ellwood.3] - 2026-12-18
 
 Fork release (see FORK.md). Everything in 2.5.0-ellwood.2, plus:
