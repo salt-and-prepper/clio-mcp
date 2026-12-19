@@ -141,7 +141,9 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   // documents (never the query, the file path or the file name)
   list_documents: ["matter_id", "parent_id", "limit", "page_token"],
   get_document: ["document_id"],
-  upload_document: ["matter_id", "content_type"],
+  get_upload_folder: [],
+  download_document: ["document_id", "version_uuid"],
+  upload_document: ["matter_id", "folder_id", "content_type"],
   // folders (never the folder name or the search query, which are usually client names)
   list_folders: ["matter_id", "parent_id", "limit", "page_token"],
   folder_exists: ["matter_id", "parent_folder_id"],

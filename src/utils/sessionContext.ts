@@ -24,6 +24,8 @@ export interface SessionContext {
   requestId?: string;
   /** Clio region of the caller's firm. Hosts serving firms in several regions set this so data calls go to the right Clio server; unset falls back to CLIO_REGION. */
   region?: ClioRegion;
+  /** Folder name under CLIO_FILES_DIR for this caller's files. Hosts set one per caller (e.g. per task) so parallel callers never share a folder; unset uses "local". */
+  filesScope?: string;
   getAccessToken(): Promise<string>;
   getTokens(): Promise<ClioTokens | null>;
   storeTokens(tokens: ClioTokens): Promise<void>;

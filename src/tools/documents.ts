@@ -6,11 +6,16 @@ import crypto from "crypto";
 import { clioGet, clioPost, clioPut, clioPatch, getClioBaseUrl, ClioApiError, extractNextPageToken } from "../utils/clioClient.js";
 import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
+import { filesRoot, maxDownloadBytes, newRequestFolder, resolveUploadFile, safeFileName } from "../utils/fileExchange.js";
+import { downloadDocument } from "../export/download.js";
 
 const DOCUMENT_LIST_FIELDS = "id,name,content_type,size,created_at,matter{id,display_number}";
 
 const DOCUMENT_DETAIL_FIELDS =
   "id,name,content_type,size,created_at,matter{id,display_number},latest_document_version{uuid,created_at,size}";
+
+const DOWNLOAD_FIELDS =
+  "id,name,content_type,size,matter{id,display_number},latest_document_version{uuid,size}";
 
 const PART_SIZE = 10 * 1024 * 1024; // 10 MB — above S3's 5 MB minimum
 const MAX_PARTS_PER_REQUEST = 50;
@@ -181,18 +186,109 @@ export function registerDocumentTools(server: McpServer): void {
   );
 
   server.registerTool(
+    "get_upload_folder",
+    {
+      description:
+        "Get a new, empty folder for a file you want to upload to Clio. Put the file in it (for example with a shell copy), then call upload_document with the file's full path. Only works when the connector shares a files folder with you.",
+      inputSchema: {},
+    },
+    async () => {
+      const root = filesRoot();
+      if (!root) {
+        return { content: [{ type: "text", text: "Error: file exchange is not set up on this connector (CLIO_FILES_DIR)" }], isError: true };
+      }
+      try {
+        const folder = await newRequestFolder(root);
+        await appendAuditLog({ tool: "get_upload_folder", args: {}, outcome: "success" });
+        return { content: [{ type: "text", text: JSON.stringify({ folder }, null, 2) }] };
+      } catch (err: any) {
+        await appendAuditLog({ tool: "get_upload_folder", args: {}, outcome: "error", error_message: err.message });
+        return { content: [{ type: "text", text: `Error: ${err.message}` }], isError: true };
+      }
+    }
+  );
+
+  server.registerTool(
+    "download_document",
+    {
+      description:
+        "Download a Clio document into a new folder shared with you, and return the file's path so you can open, read or attach it. Saves the latest version unless version_uuid is given. Only works when the connector shares a files folder with you.",
+      inputSchema: {
+        document_id: z.number().int().positive().describe("The Clio document ID"),
+        version_uuid: z.string().uuid().optional().describe("A specific document version (default: the latest)"),
+      },
+    },
+    async ({ document_id, version_uuid }) => {
+      const root = filesRoot();
+      if (!root) {
+        return { content: [{ type: "text", text: "Error: file exchange is not set up on this connector (CLIO_FILES_DIR)" }], isError: true };
+      }
+      try {
+        const data = await clioGet(`/documents/${document_id}.json`, { fields: DOWNLOAD_FIELDS });
+        const doc = data.data;
+        const versionUuid: string | null = version_uuid ?? doc.latest_document_version?.uuid ?? null;
+        if (!versionUuid) {
+          await appendAuditLog({ tool: "download_document", args: { document_id }, outcome: "error", error_message: "no uploaded version" });
+          return { content: [{ type: "text", text: `Error: document ${document_id} has no uploaded version to download` }], isError: true };
+        }
+        const expected = version_uuid ? null : (doc.latest_document_version?.size ?? doc.size ?? null);
+        const cap = maxDownloadBytes();
+        if (expected !== null && expected > cap) {
+          await appendAuditLog({ tool: "download_document", args: { document_id }, outcome: "error", error_message: "too large" });
+          return { content: [{ type: "text", text: `Error: document ${document_id} is ${expected} bytes, over this connector's ${cap}-byte limit` }], isError: true };
+        }
+        const folder = await newRequestFolder(root);
+        const fileName = safeFileName(doc.name, `document-${document_id}`);
+        const destination = path.join(folder, fileName);
+        const { bytes } = await downloadDocument({
+          documentId: document_id,
+          versionUuid,
+          destination,
+          expectedSize: expected,
+          signal: AbortSignal.timeout(10 * 60 * 1000),
+        });
+        await appendAuditLog({ tool: "download_document", args: { document_id, version_uuid }, outcome: "success" });
+        const result = {
+          path: destination,
+          file_name: fileName,
+          bytes,
+          content_type: doc.content_type ?? null,
+          document_id,
+          version_uuid: versionUuid,
+          matter: doc.matter ? { id: doc.matter.id, display_number: doc.matter.display_number } : null,
+        };
+        return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+      } catch (err: any) {
+        if (err instanceof ClioApiError && err.statusCode === 404) {
+          await appendAuditLog({ tool: "download_document", args: { document_id }, outcome: "success" });
+          return { content: [{ type: "text", text: `Document ${document_id} not found.` }] };
+        }
+        await appendAuditLog({ tool: "download_document", args: { document_id }, outcome: "error", error_message: err.message });
+        return { content: [{ type: "text", text: `Error: ${err.message}` }], isError: true };
+      }
+    }
+  );
+
+  server.registerTool(
     "upload_document",
     {
-      description: "Upload a local file to a Clio matter as a document",
+      description:
+        "Upload a file to a Clio matter or folder as a document. When the connector shares a files folder with you, the file must be inside it: call get_upload_folder, put the file in the folder it returns, then pass the file's full path here.",
       inputSchema: {
-        file_path: z.string().describe("Absolute path to the local file to upload"),
-        matter_id: z.number().int().positive().describe("Clio matter ID to attach the document to"),
+        file_path: z.string().describe("Absolute path to the file to upload (inside a folder from get_upload_folder when file exchange is on)"),
+        matter_id: z.number().int().positive().optional().describe("Clio matter to file the document in; give this or folder_id"),
+        folder_id: z.number().int().positive().optional().describe("Clio folder to file the document in; give this or matter_id"),
         name: z.string().optional().describe("Document name in Clio; defaults to the file's basename"),
         content_type: z.string().optional().describe("MIME type; auto-detected from extension if omitted"),
       },
     },
-    async ({ file_path, matter_id, name, content_type }) => {
+    async ({ file_path: requestedPath, matter_id, folder_id, name, content_type }) => {
+      if (!matter_id === !folder_id) {
+        return { content: [{ type: "text", text: "Error: give exactly one of matter_id or folder_id" }], isError: true };
+      }
+      const parent = matter_id ? { id: matter_id, type: "Matter" } : { id: folder_id!, type: "Folder" };
       try {
+        const file_path = await resolveUploadFile(requestedPath);
         const stats = await fs.stat(file_path);
         const totalSize = stats.size;
         const originalExt = path.extname(file_path);
@@ -219,7 +315,7 @@ export function registerDocumentTools(server: McpServer): void {
           {
             data: {
               name: docName,
-              parent: { id: matter_id, type: "Matter" },
+              parent,
               content_type: mime,
               multiparts: firstBatch.map(({ part_number, content_length, content_md5 }) => ({
                 part_number, content_length, content_md5,
@@ -267,9 +363,9 @@ export function registerDocumentTools(server: McpServer): void {
 
         await appendAuditLog({
           tool: "upload_document",
-          args: { file_path, matter_id, name: docName },
+          args: { matter_id, folder_id, content_type: mime },
           outcome: "success",
-          matter_id,
+          ...(matter_id && { matter_id }),
         });
 
         return {
@@ -281,10 +377,10 @@ export function registerDocumentTools(server: McpServer): void {
       } catch (err: any) {
         await appendAuditLog({
           tool: "upload_document",
-          args: { file_path, matter_id },
+          args: { matter_id, folder_id },
           outcome: "error",
           error_message: err.message,
-          matter_id,
+          ...(matter_id && { matter_id }),
         });
         return { content: [{ type: "text", text: `Error: ${err.message}` }], isError: true };
       }

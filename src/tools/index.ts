@@ -96,6 +96,8 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   // documents
   list_documents: { title: "List documents", readOnly: true },
   get_document: { title: "Get document", readOnly: true },
+  get_upload_folder: { title: "Get upload folder", readOnly: true },
+  download_document: { title: "Download document", readOnly: true },
   upload_document: { title: "Upload document", readOnly: false },
   // folders
   list_folders: { title: "List folders", readOnly: true },
