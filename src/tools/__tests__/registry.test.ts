@@ -69,6 +69,14 @@ describe("registerAllTools", () => {
     }
   });
 
+  it("marks only the writes that add records as non-destructive", async () => {
+    const additive = new Set(["create_note", "create_task", "complete_task", "log_time_entry", "create_activity", "create_calendar_entry"]);
+    const { tools } = await listTools();
+    for (const t of tools.filter((t) => WRITE_TOOLS.has(t.name))) {
+      expect(t.annotations?.destructiveHint, t.name).toBe(!additive.has(t.name));
+    }
+  });
+
   it("readOnly hides exactly the write tools", async () => {
     const { tools } = await listTools({ readOnly: true });
     const names = new Set(tools.map((t) => t.name));

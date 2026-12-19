@@ -37,7 +37,11 @@ export interface ToolMeta {
   title: string;
   /** True when the tool never changes Clio data or local auth state. */
   readOnly: boolean;
-  /** True when the tool can irreversibly change data. Defaults to !readOnly. */
+  /**
+   * True when the tool can change or remove existing data. Defaults to !readOnly. Tools that only
+   * add records (a note, a task, a time entry) set false: hosts such as Paperclip then treat them as
+   * ordinary writes, whose approval cards can offer "always allow", instead of destructive ones.
+   */
   destructive?: boolean;
   /** True when repeating the call with the same args has no extra effect. Defaults to readOnly. */
   idempotent?: boolean;
@@ -99,22 +103,22 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   create_folder: { title: "Create folder", readOnly: false, idempotent: true },
   // tasks
   list_tasks: { title: "List tasks", readOnly: true },
-  create_task: { title: "Create task", readOnly: false },
+  create_task: { title: "Create task", readOnly: false, destructive: false },
   update_task: { title: "Update task", readOnly: false, idempotent: true },
-  complete_task: { title: "Complete task", readOnly: false, idempotent: true },
+  complete_task: { title: "Complete task", readOnly: false, destructive: false, idempotent: true },
   // calendar
   list_calendar_entries: { title: "List calendar entries", readOnly: true },
   list_calendars: { title: "List calendars", readOnly: true },
-  create_calendar_entry: { title: "Create calendar entry", readOnly: false },
+  create_calendar_entry: { title: "Create calendar entry", readOnly: false, destructive: false },
   // activities
   list_time_entries: { title: "List time entries", readOnly: true },
   list_expenses: { title: "List expenses", readOnly: true },
-  log_time_entry: { title: "Log time entry", readOnly: false },
-  create_activity: { title: "Create activity", readOnly: false },
+  log_time_entry: { title: "Log time entry", readOnly: false, destructive: false },
+  create_activity: { title: "Create activity", readOnly: false, destructive: false },
   // billing
   get_billing_summary: { title: "Get billing summary", readOnly: true },
   // notes
-  create_note: { title: "Create note", readOnly: false },
+  create_note: { title: "Create note", readOnly: false, destructive: false },
   list_notes: { title: "List notes", readOnly: true },
   // communications (logged emails and phone calls)
   list_communications: { title: "List communications", readOnly: true },
