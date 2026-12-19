@@ -447,11 +447,11 @@ List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page
 
 | Tool | Inputs | What it does |
 |---|---|---|
-| `list_documents` | `matter_id`, `parent_id`, `query`, `limit`, `page_token` | Lists or full-text searches documents; at least one of `matter_id`, `parent_id`, or `query` is required; returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
+| `list_documents` | `matter_id`, `parent_id`, `query`, `updated_since`, `order`, `limit`, `page_token` | Lists or full-text searches documents, optionally only those changed since a time and sorted (e.g. `received_at(desc)`); at least one of `matter_id`, `parent_id`, `query` or `updated_since` is required; returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
 | `get_document` | `document_id` | Returns document metadata and a direct download URL |
 | `download_document` | `document_id`, `version_uuid` | Saves the document (latest version by default) into a new folder under `CLIO_FILES_DIR` and returns its path; refuses files over `CLIO_FILES_MAX_BYTES` (default 100 MB) |
 | `get_upload_folder` | none | Creates a new, empty folder under `CLIO_FILES_DIR` for a file to upload |
-| `upload_document` | `file_path`, `matter_id` or `folder_id`, `name`, `content_type` | Uploads a file to a matter or folder using Clio's multipart S3 upload flow; with `CLIO_FILES_DIR` set, the file must be inside the caller's own folder there |
+| `upload_document` | `file_path`, `matter_id` or `folder_id`, `name`, `content_type` | Uploads a file to a matter or folder using Clio's multipart S3 upload flow; with `CLIO_FILES_DIR` set, the file must be inside the caller's own folder there; if sending the content fails, it removes the empty document Clio created |
 
 **Sharing files with a caller (`CLIO_FILES_DIR`).** When the connector and its caller run on different machines or in different containers, mount one directory at the same path on both sides and set `CLIO_FILES_DIR` to it.
 - Each request gets its own folder, `<CLIO_FILES_DIR>/<scope>/<UTC time>-<random>/`. The scope is `local`, or whatever a host embedding the connector sets as `filesScope` in the session context (for example one per task). Parallel callers never share a folder.
@@ -471,7 +471,7 @@ List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page
 
 | Tool | Inputs | What it does |
 |---|---|---|
-| `list_tasks` | `matter_id`, `status` (Pending/Complete/In Progress/In Review/Draft), `due_date_start`, `due_date_end`, `limit` | Lists tasks with optional filters |
+| `list_tasks` | `matter_id`, `status` (Pending/Complete/In Progress/In Review/Draft), `due_date_start`, `due_date_end`, `assignee_id`, `priority`, `complete`, `query`, `updated_since`, `created_since`, `order`, `limit`, `page_token` | Lists tasks with optional filters and Clio's sort orders; each task carries `created_at`, `updated_at` and `completed_at` (Clio can't sort tasks by update time: filter with `updated_since` instead) |
 | `create_task` | `matter_id`, `name`, `description`, `priority` (High/Normal/Low), `due_date`, `assignee_id` | Creates a task on a matter; priority defaults to Normal |
 | `update_task` | `task_id`, `name`, `description`, `priority`, `due_date`, `status`, `assignee_id` | Updates one or more fields on an existing task |
 | `complete_task` | `task_id` | Marks a task as complete |
@@ -481,14 +481,14 @@ List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page
 | Tool | Inputs | What it does |
 |---|---|---|
 | `list_calendars` | none | Lists calendars the user can write to; use the returned `id` as `calendar_owner_id` when creating entries |
-| `list_calendar_entries` | `from`, `to`, `limit`, `page_token` | Lists calendar entries within a date range (YYYY-MM-DD or YYYY-MM-DDTHH:MM); returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
-| `create_calendar_entry` | `summary`, `start_at`, `end_at`, `calendar_owner_id`, `description`, `all_day`, `matter_id`, `location`, `send_email_notification`, `attendee_ids` | Creates a calendar entry (hearing, deadline, meeting); `start_at`/`end_at` accept date or datetime |
+| `list_calendar_entries` | `from`, `to`, `matter_id`, `calendar_id`, `query`, `updated_since`, `limit`, `page_token` | Lists calendar entries within a date range, optionally for one matter or one calendar, with owner, location and recurrence; returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
+| `create_calendar_entry` | `summary`, `start_at`, `end_at`, `calendar_owner_id`, `description`, `all_day`, `matter_id`, `location`, `send_email_notification`, `attendee_ids`, `recurrence_rule` | Creates a calendar entry (hearing, deadline, meeting); `start_at`/`end_at` accept date or datetime; `recurrence_rule` repeats it (an iCalendar RRULE such as `FREQ=WEEKLY;BYDAY=MO;COUNT=10`) |
 
 ### Time entries and expenses (4 tools)
 
 | Tool | Inputs | What it does |
 |---|---|---|
-| `list_time_entries` | `matter_id`, `start_date`, `end_date`, `limit`, `page_token` | Lists billable time entries with optional filters; returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
+| `list_time_entries` | `matter_id`, `start_date`, `end_date`, `user_id`, `status` (unbilled/billed/billable/non_billable/draft/written_off), `activity_description_id`, `updated_since`, `order`, `limit`, `page_token` | Lists time entries by person, billing state, billing code or date, with each entry's billing state and code; returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
 | `list_expenses` | `matter_id`, `user_id`, `start_date`, `end_date`, `expense_type`, `limit`, `page_token` | Lists expenses (default `ExpenseEntry`; `HardCostEntry` / `SoftCostEntry` on request) with amount, quantity and category; same paginated envelope |
 | `log_time_entry` | `matter_id`, `date`, `quantity_in_hours`, `note`, `price`, `non_billable`, `no_charge`, `activity_description_id`, `user_id` | Creates a new billable (or non-billable) time entry on a matter |
 | `create_activity` | `type`, `date`, `matter_id`, `note`, `quantity_in_hours`, `price`, `non_billable`, `no_charge`, `activity_description_id`, `user_id`, `reference`, `tax_setting` | Creates any Clio activity type: TimeEntry, ExpenseEntry, HardCostEntry, or SoftCostEntry |

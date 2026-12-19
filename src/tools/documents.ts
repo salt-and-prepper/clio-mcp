@@ -9,7 +9,8 @@ import { appendAuditLog } from "../utils/auditLog.js";
 import { filesRoot, maxDownloadBytes, newRequestFolder, resolveUploadFile, safeFileName } from "../utils/fileExchange.js";
 import { downloadDocument } from "../export/download.js";
 
-const DOCUMENT_LIST_FIELDS = "id,name,content_type,size,created_at,matter{id,display_number}";
+const DOCUMENT_LIST_FIELDS = "id,name,content_type,size,created_at,updated_at,received_at,matter{id,display_number}";
+const DOCUMENT_ORDERS = ["updated_at(desc)", "received_at(desc)", "created_at(desc)", "name(asc)", "id(desc)"] as const;
 
 const DOCUMENT_DETAIL_FIELDS =
   "id,name,content_type,size,created_at,matter{id,display_number},latest_document_version{uuid,created_at,size}";
@@ -74,19 +75,22 @@ export function registerDocumentTools(server: McpServer): void {
   server.registerTool(
     "list_documents",
     {
-      description: "List documents in Clio, filtered by matter or folder",
+      description:
+        "List documents in Clio, filtered by matter, folder, name text or recent changes (e.g. what came in on a matter this week: matter_id plus updated_since, sorted received_at(desc)).",
       inputSchema: {
         matter_id: z.number().int().positive().optional().describe("Filter documents by matter ID"),
         parent_id: z.number().int().positive().optional().describe("Filter documents by parent ID (folder)"),
         query: z.string().optional().describe("Full-text search string for document names"),
+        updated_since: z.string().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/).optional().describe("Only documents changed at or after this time (YYYY-MM-DD or ISO 8601 date-time)"),
+        order: z.enum(DOCUMENT_ORDERS).optional().describe("Sort order, e.g. received_at(desc) for most recently received first"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
         page_token: z.string().optional().describe("next_cursor from a previous list_documents response, to fetch the next page"),
       },
     },
-    async ({ matter_id, parent_id, query, limit, page_token }) => {
-      if (!matter_id && !parent_id && !query) {
+    async ({ matter_id, parent_id, query, updated_since, order, limit, page_token }) => {
+      if (!matter_id && !parent_id && !query && !updated_since) {
         return {
-          content: [{ type: "text", text: "Error: provide at least one of matter_id, parent_id, or query" }],
+          content: [{ type: "text", text: "Error: provide at least one of matter_id, parent_id, query or updated_since" }],
           isError: true,
         };
       }
@@ -96,6 +100,8 @@ export function registerDocumentTools(server: McpServer): void {
         if (matter_id) params["matter_id"] = String(matter_id);
         if (parent_id) params["parent_id"] = String(parent_id);
         if (query) params["query"] = query;
+        if (updated_since) params["updated_since"] = updated_since;
+        if (order) params["order"] = order;
         if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/documents.json", params);
@@ -104,7 +110,7 @@ export function registerDocumentTools(server: McpServer): void {
 
         await appendAuditLog({
           tool: "list_documents",
-          args: { matter_id, parent_id, query, limit, page_token },
+          args: { matter_id, parent_id, updated_since, order, limit, page_token },
           outcome: "success",
           result_count: docs?.length ?? 0,
           ...(matter_id && { matter_id }),
@@ -121,6 +127,8 @@ export function registerDocumentTools(server: McpServer): void {
             content_type: d.content_type,
             size: d.size,
             created_at: d.created_at,
+            updated_at: d.updated_at ?? null,
+            received_at: d.received_at ?? null,
             matter: d.matter ? { id: d.matter.id, display_number: d.matter.display_number } : null,
           })),
           total_count: data.meta?.records ?? docs.length,
@@ -132,7 +140,7 @@ export function registerDocumentTools(server: McpServer): void {
       } catch (err: any) {
         await appendAuditLog({
           tool: "list_documents",
-          args: { matter_id, parent_id, query, limit, page_token },
+          args: { matter_id, parent_id, updated_since, order, limit, page_token },
           outcome: "error",
           error_message: err.message,
           ...(matter_id && { matter_id }),

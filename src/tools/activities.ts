@@ -5,6 +5,10 @@ import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 
 const ACTIVITY_FIELDS = "id,date,quantity_in_hours,price,total,note,matter{id,display_number},user{id,name}";
+/** list_time_entries adds billing state, the billing code and timestamps (all in Clio's Activity schema). */
+const TIME_ENTRY_LIST_FIELDS = `${ACTIVITY_FIELDS},billed,non_billable,activity_description{id,name},created_at,updated_at`;
+const TIME_ENTRY_STATUSES = ["unbilled", "billed", "billable", "non_billable", "draft", "written_off"] as const;
+const TIME_ENTRY_ORDERS = ["date(desc)", "date(asc)", "updated_at(desc)", "id(desc)", "total(desc)"] as const;
 
 /** Expense reads. Category and quantity are optional expansions; a rejection falls back to the base set. */
 const EXPENSE_BASE_FIELDS = "id,type,date,price,total,note,matter{id,display_number},user{id,name}";
@@ -89,25 +93,37 @@ export function registerActivityTools(server: McpServer): void {
   server.registerTool(
     "list_time_entries",
     {
-      description: "List time entries (billable hours) from Clio",
+      description:
+        "List time entries (billable hours) from Clio, optionally by person, billing state (e.g. unbilled), billing code, date range or recent changes.",
       inputSchema: {
         matter_id: z.number().int().positive().optional().describe("Filter by matter ID"),
         start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — entries on or after this date"),
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — entries on or before this date"),
+        user_id: z.number().int().positive().optional().describe("Only entries recorded for this Clio user (see list_users)"),
+        status: z.enum(TIME_ENTRY_STATUSES).optional().describe("Billing state, e.g. unbilled or billed"),
+        activity_description_id: z.number().int().positive().optional().describe("Only entries with this billing code (see list_activity_descriptions)"),
+        updated_since: z.string().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/).optional().describe("Only entries changed at or after this time (YYYY-MM-DD or ISO 8601 date-time)"),
+        order: z.enum(TIME_ENTRY_ORDERS).optional().describe("Sort order, e.g. date(desc) for most recent work first"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
         page_token: z.string().optional().describe("next_cursor from a previous list_time_entries response, to fetch the next page"),
       },
     },
-    async ({ matter_id, start_date, end_date, limit, page_token }) => {
+    async ({ matter_id, start_date, end_date, user_id, status, activity_description_id, updated_since, order, limit, page_token }) => {
+      const auditArgs = { matter_id, start_date, end_date, user_id, status, activity_description_id, updated_since, order, limit, page_token };
       try {
         const params: Record<string, string> = {
-          fields: ACTIVITY_FIELDS,
+          fields: TIME_ENTRY_LIST_FIELDS,
           limit: String(limit),
           type: "TimeEntry",
         };
         if (matter_id) params["matter_id"] = String(matter_id);
         if (start_date) params["start_date"] = start_date;
         if (end_date) params["end_date"] = end_date;
+        if (user_id) params["user_id"] = String(user_id);
+        if (status) params["status"] = status;
+        if (activity_description_id) params["activity_description_id"] = String(activity_description_id);
+        if (updated_since) params["updated_since"] = updated_since;
+        if (order) params["order"] = order;
         if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/activities.json", params);
@@ -116,7 +132,7 @@ export function registerActivityTools(server: McpServer): void {
 
         await appendAuditLog({
           tool: "list_time_entries",
-          args: { matter_id, start_date, end_date, limit, page_token },
+          args: auditArgs,
           outcome: "success",
           result_count: entries?.length ?? 0,
           ...(matter_id && { matter_id }),
@@ -130,8 +146,12 @@ export function registerActivityTools(server: McpServer): void {
             rate: e.price ?? null,
             total: e.total,
             description: e.note ?? null,
+            billed: e.billed ?? null,
+            non_billable: e.non_billable ?? null,
+            activity_description: e.activity_description ? { id: e.activity_description.id, name: e.activity_description.name } : null,
             matter: e.matter ? { id: e.matter.id, display_number: e.matter.display_number } : null,
             user: e.user ? { id: e.user.id, name: e.user.name } : null,
+            updated_at: e.updated_at ?? null,
           })),
           total_count: data.meta?.records ?? entries.length,
           has_more: nextCursor !== null,
@@ -142,7 +162,7 @@ export function registerActivityTools(server: McpServer): void {
       } catch (err: any) {
         await appendAuditLog({
           tool: "list_time_entries",
-          args: { matter_id, start_date, end_date, limit, page_token },
+          args: auditArgs,
           outcome: "error",
           error_message: err.message,
           ...(matter_id && { matter_id }),

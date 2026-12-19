@@ -139,7 +139,7 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   search_contacts: ["limit", "page_token"],
   get_contact: ["contact_id"],
   // documents (never the query, the file path or the file name)
-  list_documents: ["matter_id", "parent_id", "limit", "page_token"],
+  list_documents: ["matter_id", "parent_id", "updated_since", "order", "limit", "page_token"],
   get_document: ["document_id"],
   get_upload_folder: [],
   download_document: ["document_id", "version_uuid"],
@@ -149,16 +149,16 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   folder_exists: ["matter_id", "parent_folder_id"],
   create_folder: ["matter_id", "parent_folder_id", "if_not_exists"],
   // tasks (never name or description)
-  list_tasks: ["matter_id", "status", "due_date_start", "due_date_end", "limit"],
+  list_tasks: ["matter_id", "status", "due_date_start", "due_date_end", "assignee_id", "priority", "complete", "updated_since", "created_since", "order", "limit", "page_token"],
   create_task: ["matter_id", "priority", "due_date", "assignee_id"],
   update_task: ["task_id", "priority", "due_date", "status", "assignee_id"],
   complete_task: ["task_id"],
   // calendar (never summary, description or location)
-  list_calendar_entries: ["from", "to"],
+  list_calendar_entries: ["from", "to", "matter_id", "calendar_id", "updated_since", "limit", "page_token"],
   list_calendars: [],
-  create_calendar_entry: ["start_at", "end_at", "calendar_owner_id", "all_day", "matter_id", "send_email_notification", "attendee_ids"],
+  create_calendar_entry: ["start_at", "end_at", "calendar_owner_id", "all_day", "matter_id", "send_email_notification", "attendee_ids", "recurrence_rule"],
   // time entries and activities (never the note or reference text)
-  list_time_entries: ["matter_id", "start_date", "end_date", "limit"],
+  list_time_entries: ["matter_id", "start_date", "end_date", "user_id", "status", "activity_description_id", "updated_since", "order", "limit", "page_token"],
   list_expenses: ["matter_id", "user_id", "start_date", "end_date", "expense_type", "limit"],
   log_time_entry: ["matter_id", "date", "quantity_in_hours", "price", "non_billable", "no_charge", "activity_description_id", "user_id"],
   create_activity: ["type", "date", "matter_id", "quantity_in_hours", "price", "non_billable", "no_charge", "activity_description_id", "user_id", "tax_setting"],

@@ -4,7 +4,13 @@ import { clioGet, clioPost, clioPatch, extractNextPageToken } from "../utils/cli
 import { encodeCursor, decodeCursor } from "../utils/cursor.js";
 import { appendAuditLog } from "../utils/auditLog.js";
 
-const TASK_FIELDS = "id,name,priority,due_at,status,assignee{id,name},matter{id,display_number},reminders{id,notification_method}";
+const TASK_FIELDS = "id,name,priority,due_at,status,created_at,updated_at,completed_at,assignee{id,name},matter{id,display_number},reminders{id,notification_method}";
+
+/** Clio timestamps for *_since filters: a date, or a date and time with an optional zone. */
+const ISO_TIME = z.string().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/);
+
+// Clio's sort orders for /tasks (its OpenAPI spec); it has none by update time.
+const TASK_ORDERS = ["due_at(asc)", "due_at(desc)", "id(desc)", "id(asc)", "priority(asc)", "priority(desc)", "completed_at(desc)", "completed_at(asc)", "name(asc)", "name(desc)"] as const;
 
 const STATUS_MAP: Record<string, string> = { Pending: "pending", Complete: "complete", "In Progress": "in_progress", "In Review": "in_review", "Draft": "draft" };
 
@@ -12,23 +18,42 @@ export function registerTaskTools(server: McpServer): void {
   server.registerTool(
     "list_tasks",
     {
-      description: "List tasks from Clio with optional filters",
+      description:
+        "List tasks from Clio with optional filters. Each task carries created_at, updated_at and completed_at. For recently changed tasks, filter with updated_since and sort the results by updated_at yourself (Clio can't sort tasks by update time); order id(desc) lists the newest tasks first.",
       inputSchema: {
         matter_id: z.number().int().positive().optional().describe("Filter tasks by matter ID"),
         status: z.enum(["Pending", "Complete", "In Progress", "In Review", "Draft"]).optional().describe("Filter by task status"),
         due_date_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — tasks due on or after this date"),
         due_date_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("ISO date (YYYY-MM-DD) — tasks due on or before this date"),
+        assignee_id: z.number().int().positive().optional().describe("Only tasks assigned to this Clio user (see list_users)"),
+        priority: z.enum(["High", "Normal", "Low"]).optional().describe("Filter by priority"),
+        complete: z.boolean().optional().describe("true: only completed tasks; false: only tasks not yet complete"),
+        query: z.string().min(1).optional().describe("Text to look for in the task name or description"),
+        updated_since: ISO_TIME.optional().describe("Only tasks changed at or after this time (YYYY-MM-DD or ISO 8601 date-time)"),
+        created_since: ISO_TIME.optional().describe("Only tasks created at or after this time (YYYY-MM-DD or ISO 8601 date-time)"),
+        order: z.enum(TASK_ORDERS).optional().describe("Sort order, e.g. due_at(asc) for soonest due, id(desc) for newest"),
         limit: z.number().int().min(1).max(200).default(25).describe("Max results to return (1-200)"),
         page_token: z.string().optional().describe("next_cursor from a previous list_tasks response, to fetch the next page"),
       },
     },
-    async ({ matter_id, status, due_date_start, due_date_end, limit, page_token }) => {
+    async ({ matter_id, status, due_date_start, due_date_end, assignee_id, priority, complete, query, updated_since, created_since, order, limit, page_token }) => {
+      const auditArgs = { matter_id, status, due_date_start, due_date_end, assignee_id, priority, complete, updated_since, created_since, order, limit, page_token };
       try {
         const params: Record<string, string> = { fields: TASK_FIELDS, limit: String(limit) };
         if (matter_id) params["matter_id"] = String(matter_id);
         if (status) params["status"] = STATUS_MAP[status];
         if (due_date_start) params["due_at_from"] = due_date_start;
         if (due_date_end) params["due_at_to"] = due_date_end;
+        if (assignee_id) {
+          params["assignee_id"] = String(assignee_id);
+          params["assignee_type"] = "user";
+        }
+        if (priority) params["priority"] = priority.toLowerCase();
+        if (complete !== undefined) params["complete"] = String(complete);
+        if (query) params["query"] = query;
+        if (updated_since) params["updated_since"] = updated_since;
+        if (created_since) params["created_since"] = created_since;
+        if (order) params["order"] = order;
         if (page_token) params["page_token"] = decodeCursor(page_token);
 
         const data = await clioGet("/tasks.json", params);
@@ -37,7 +62,7 @@ export function registerTaskTools(server: McpServer): void {
 
         await appendAuditLog({
           tool: "list_tasks",
-          args: { matter_id, status, due_date_start, due_date_end, limit, page_token },
+          args: auditArgs,
           outcome: "success",
           result_count: tasks?.length ?? 0,
           ...(matter_id && { matter_id }),
@@ -50,6 +75,9 @@ export function registerTaskTools(server: McpServer): void {
             priority: t.priority,
             due_date: t.due_at ? t.due_at.substring(0, 10) : null,
             status: t.status,
+            created_at: t.created_at ?? null,
+            updated_at: t.updated_at ?? null,
+            completed_at: t.completed_at ?? null,
             assignee: t.assignee ? { id: t.assignee.id, name: t.assignee.name } : null,
             matter: t.matter ? { id: t.matter.id, display_number: t.matter.display_number } : null,
             reminder: t.reminders?.length > 0
@@ -65,7 +93,7 @@ export function registerTaskTools(server: McpServer): void {
       } catch (err: any) {
         await appendAuditLog({
           tool: "list_tasks",
-          args: { matter_id, status, due_date_start, due_date_end, limit, page_token },
+          args: auditArgs,
           outcome: "error",
           error_message: err.message,
           ...(matter_id && { matter_id }),
