@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.9] - 2026-12-20
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.8, plus:
+
+### Added
+
+- Document metadata: `get_document` and `list_documents` show each document's
+  category, external properties, creator, contact, lock state and version
+  number. `get_document` also shows when it was received and last changed,
+  and its latest version.
+- `list_documents` filters by contact, category, external property (name, or
+  name and exact value), lock state, date added, subfolders and trash, and
+  sorts in any of Clio's orders, ascending or descending.
+- `list_document_versions`: a document's versions, newest first. A version's
+  uuid works with `download_document`.
+- `list_document_categories`: the firm's document categories.
+
+### Changed
+
+- `list_documents`' `query` is described as matching names only: Clio
+  doesn't search inside documents.
+
 ## [2.5.0-ellwood.8] - 2026-12-19
 
 Fork release (see FORK.md). Everything in 2.5.0-ellwood.7, plus:
