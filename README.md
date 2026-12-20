@@ -9,7 +9,7 @@
 
 Open-source Model Context Protocol (MCP) connector that lets Claude read live data from [Clio](https://www.clio.com) (matters, custom fields, notes, contacts, documents, folders, tasks, calendar, and billing) without copying client information into chat windows. Built for law firms that care about attorney-client privilege, ABA Opinion 512 compliance, and keeping AI workflows inside their existing practice management stack.
 
-> **TL;DR:** 52 Clio tools exposed to Claude across stdio and HTTP/SSE transports. Audit-logged for ABA Opinion 512. OAuth tokens encrypted at rest with AES-256-GCM. Local-only by default: you register your own Clio developer app, and no relay server sits in between. A separate one-click "listed" variant for the Clio App Directory uses a minimal login-only broker instead, see [Listed / one-click install variant](#listed--one-click-install-variant-app-directory). MIT license, free forever.
+> **TL;DR:** 54 Clio tools exposed to Claude across stdio and HTTP/SSE transports. Audit-logged for ABA Opinion 512. OAuth tokens encrypted at rest with AES-256-GCM. Local-only by default: you register your own Clio developer app, and no relay server sits in between. A separate one-click "listed" variant for the Clio App Directory uses a minimal login-only broker instead, see [Listed / one-click install variant](#listed--one-click-install-variant-app-directory). MIT license, free forever.
 
 **Who this is for:** Law firm IT, legal operations teams, tech-forward partners, and engineers at legal tech companies. If you can follow a five-step terminal install, you can use this.
 
@@ -102,7 +102,7 @@ If you installed this connector via the Clio App Directory's one-click install i
 
 Full data-flow documentation for security reviewers, including a sequence diagram and what the broker persists versus never persists, is in the token broker's repository: [`docs/DATA_FLOW.md`](https://github.com/oktopeak/clio-mcp-backend/blob/main/docs/DATA_FLOW.md).
 
-Everything else — local AES-256-GCM token encryption, the audit log, and the 52 tools — is identical to the BYOC setup. Note that Clio's OAuth doesn't support requesting a narrower scope per login; the permissions your token carries are whatever the connecting Clio application was granted when it was registered in the Clio Developer Portal. For the listed app, that registration is kept to the minimum permission set the 37 tools need — the same principle you'd apply yourself when registering your own app for the BYOC setup. See [Option C](#option-c--one-click-via-clio-app-directory) below for the resulting Claude Desktop config.
+Everything else — local AES-256-GCM token encryption, the audit log, and the 54 tools — is identical to the BYOC setup. Note that Clio's OAuth doesn't support requesting a narrower scope per login; the permissions your token carries are whatever the connecting Clio application was granted when it was registered in the Clio Developer Portal. For the listed app, that registration is kept to the minimum permission set the 37 tools need — the same principle you'd apply yourself when registering your own app for the BYOC setup. See [Option C](#option-c--one-click-via-clio-app-directory) below for the resulting Claude Desktop config.
 
 ---
 
@@ -443,12 +443,14 @@ List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page
 |---|---|---|
 | `list_matter_relationships` | `matter_id`, `limit`, `page_token` | Lists the contacts attached to a matter and the role each plays (co-counsel, expert, fact witness, opposing counsel) |
 
-### Documents (5 tools)
+### Documents (7 tools)
 
 | Tool | Inputs | What it does |
 |---|---|---|
-| `list_documents` | `matter_id`, `parent_id`, `query`, `updated_since`, `order`, `limit`, `page_token` | Lists or full-text searches documents, optionally only those changed since a time and sorted (e.g. `received_at(desc)`); at least one of `matter_id`, `parent_id`, `query` or `updated_since` is required; returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
-| `get_document` | `document_id` | Returns document metadata, its parent folder, a direct download URL and a `preview_url` (opens the document in Clio's full-page preview, in its folder) |
+| `list_documents` | `matter_id`, `parent_id`, `include_subfolders`, `contact_id`, `document_category_id`, `external_property_name`, `external_property_value`, `locked`, `query`, `created_since`, `updated_since`, `include_deleted`, `order`, `limit`, `page_token` | Lists documents by matter, folder (optionally with its subfolders), contact, category, external property, lock state, name (Clio matches names only, not document text) or when they were added or changed, in any of Clio's sort orders, ascending or descending; at least one filter is required. Each document shows its category, external properties, creator, contact, lock state and version number. Returns a paginated envelope with `total_count`, `has_more`, and `next_cursor` |
+| `get_document` | `document_id` | Returns document metadata (including when it was received and last changed, its category, external properties, creator, contact, lock state and latest version), its parent folder, a direct download URL and a `preview_url` (opens the document in Clio's full-page preview, in its folder) |
+| `list_document_versions` | `document_id`, `limit`, `page_token` | Lists a document's versions, newest first, with version number, file name, size and dates; pass a version's `uuid` to `download_document` |
+| `list_document_categories` | `query`, `limit`, `page_token` | Lists the firm's document categories (id and name) for `list_documents`' `document_category_id` |
 | `download_document` | `document_id`, `version_uuid` | Saves the document (latest version by default) into a new folder under `CLIO_FILES_DIR` and returns its path; refuses files over `CLIO_FILES_MAX_BYTES` (default 100 MB) |
 | `get_upload_folder` | none | Creates a new, empty folder under `CLIO_FILES_DIR` for a file to upload |
 | `upload_document` | `file_path`, `matter_id` or `folder_id`, `name`, `content_type` | Uploads a file to a matter or folder using Clio's multipart S3 upload flow; with `CLIO_FILES_DIR` set, the file must be inside the caller's own folder there; if sending the content fails, it removes the empty document Clio created |

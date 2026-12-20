@@ -111,7 +111,7 @@ export type RedactPolicy = Readonly<Record<string, readonly string[]>>;
  * ids or counts; `auditRedaction.test.ts` enforces that separately, so this stays
  * a narrow exception rather than a way around the guard.
  */
-export const DERIVED_AUDIT_KEYS: ReadonlySet<string> = new Set(["custom_field_ids"]);
+export const DERIVED_AUDIT_KEYS: ReadonlySet<string> = new Set(["custom_field_ids", "external_property_filter_count"]);
 
 export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   // auth and OAuth callback: no arguments
@@ -139,8 +139,11 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   search_contacts: ["limit", "page_token"],
   get_contact: ["contact_id"],
   // documents (never the query, the file path or the file name)
-  list_documents: ["matter_id", "parent_id", "updated_since", "order", "limit", "page_token"],
+  list_documents: ["matter_id", "parent_id", "include_subfolders", "contact_id", "document_category_id", "locked", "created_since",
+    "updated_since", "include_deleted", "order", "limit", "page_token", "external_property_filter_count"],
   get_document: ["document_id"],
+  list_document_versions: ["document_id", "limit", "page_token"],
+  list_document_categories: ["limit", "page_token"],
   get_upload_folder: [],
   download_document: ["document_id", "version_uuid"],
   upload_document: ["matter_id", "folder_id", "content_type"],
