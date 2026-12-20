@@ -23,6 +23,7 @@ import { registerCustomFieldTools } from "./customFields.js";
 import { registerMatterStageTools } from "./matterStages.js";
 import { registerRelationshipTools } from "./relationships.js";
 import { registerActivitySummaryTools } from "./activitySummary.js";
+import { registerTimelineTools } from "./timeline.js";
 import { registerTaskTools } from "./tasks.js";
 import { registerCalendarTools } from "./calendar.js";
 import { registerActivityTools } from "./activities.js";
@@ -84,6 +85,7 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   create_matter: { title: "Create matter", readOnly: false },
   update_matter: { title: "Update matter", readOnly: false, idempotent: true },
   matter_activity_summary: { title: "Matter activity summary", readOnly: true },
+  get_matter_timeline: { title: "Matter timeline", readOnly: true },
   // custom fields
   list_custom_fields: { title: "List custom fields", readOnly: true },
   create_custom_field: { title: "Create custom field", readOnly: false },
@@ -155,6 +157,7 @@ export const REGISTRARS: ReadonlyArray<(server: McpServer) => void> = [
   registerMatterStageTools,
   registerRelationshipTools,
   registerActivitySummaryTools,
+  registerTimelineTools,
   registerTaskTools,
   registerCalendarTools,
   registerActivityTools,

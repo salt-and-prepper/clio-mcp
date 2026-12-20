@@ -127,6 +127,7 @@ export const AUDIT_ARG_ALLOWLIST: RedactPolicy = {
   create_matter: ["client_id", "practice_area_id", "matter_stage_id", "status", "open_date", "billable", "responsible_attorney_id", "originating_attorney_id", "custom_field_ids"],
   update_matter: ["matter_id", "client_id", "practice_area_id", "matter_stage_id", "status", "open_date", "billable", "responsible_attorney_id", "originating_attorney_id", "custom_field_ids"],
   matter_activity_summary: ["lookback_days", "calendar_days_ahead", "practice_area_id", "stale_after_days", "limit"],
+  get_matter_timeline: ["matter_id", "since", "until", "types", "include_text", "limit"],
   // custom fields (definitions only; a field's VALUES are client data)
   list_custom_fields: ["parent_type", "include_deleted"],
   // never the field's name - a firm can name a field after a client or case detail

@@ -9,7 +9,7 @@
 
 Open-source Model Context Protocol (MCP) connector that lets Claude read live data from [Clio](https://www.clio.com) (matters, custom fields, notes, contacts, documents, folders, tasks, calendar, and billing) without copying client information into chat windows. Built for law firms that care about attorney-client privilege, ABA Opinion 512 compliance, and keeping AI workflows inside their existing practice management stack.
 
-> **TL;DR:** 54 Clio tools exposed to Claude across stdio and HTTP/SSE transports. Audit-logged for ABA Opinion 512. OAuth tokens encrypted at rest with AES-256-GCM. Local-only by default: you register your own Clio developer app, and no relay server sits in between. A separate one-click "listed" variant for the Clio App Directory uses a minimal login-only broker instead, see [Listed / one-click install variant](#listed--one-click-install-variant-app-directory). MIT license, free forever.
+> **TL;DR:** 55 Clio tools exposed to Claude across stdio and HTTP/SSE transports. Audit-logged for ABA Opinion 512. OAuth tokens encrypted at rest with AES-256-GCM. Local-only by default: you register your own Clio developer app, and no relay server sits in between. A separate one-click "listed" variant for the Clio App Directory uses a minimal login-only broker instead, see [Listed / one-click install variant](#listed--one-click-install-variant-app-directory). MIT license, free forever.
 
 **Who this is for:** Law firm IT, legal operations teams, tech-forward partners, and engineers at legal tech companies. If you can follow a five-step terminal install, you can use this.
 
@@ -102,7 +102,7 @@ If you installed this connector via the Clio App Directory's one-click install i
 
 Full data-flow documentation for security reviewers, including a sequence diagram and what the broker persists versus never persists, is in the token broker's repository: [`docs/DATA_FLOW.md`](https://github.com/oktopeak/clio-mcp-backend/blob/main/docs/DATA_FLOW.md).
 
-Everything else — local AES-256-GCM token encryption, the audit log, and the 54 tools — is identical to the BYOC setup. Note that Clio's OAuth doesn't support requesting a narrower scope per login; the permissions your token carries are whatever the connecting Clio application was granted when it was registered in the Clio Developer Portal. For the listed app, that registration is kept to the minimum permission set the 37 tools need — the same principle you'd apply yourself when registering your own app for the BYOC setup. See [Option C](#option-c--one-click-via-clio-app-directory) below for the resulting Claude Desktop config.
+Everything else — local AES-256-GCM token encryption, the audit log, and the 55 tools — is identical to the BYOC setup. Note that Clio's OAuth doesn't support requesting a narrower scope per login; the permissions your token carries are whatever the connecting Clio application was granted when it was registered in the Clio Developer Portal. For the listed app, that registration is kept to the minimum permission set the 37 tools need — the same principle you'd apply yourself when registering your own app for the BYOC setup. See [Option C](#option-c--one-click-via-clio-app-directory) below for the resulting Claude Desktop config.
 
 ---
 
@@ -522,11 +522,12 @@ List tools return `has_more` and `next_cursor`. Pass `next_cursor` back as `page
 | `create_communication` | `type` (`email` or `phone`), `subject`, `body`, `received_at` (defaults to now), `matter_id`, `senders`, `receivers` (each `{id, type: user|contact}`) | Logs an email or phone call (or meeting minutes) in Clio, usually against a matter. Write tool |
 | `update_communication` | `communication_id`, `subject`, `body`, `type`, `received_at`, `matter_id` | Corrects a logged communication; only the fields given change, senders, receivers and attachments are left alone. Write tool |
 
-### Reporting (1 tool)
+### Reporting (2 tools)
 
 | Tool | Inputs | What it does |
 |---|---|---|
 | `matter_activity_summary` | `lookback_days`, `calendar_days_ahead`, `practice_area_id`, `stale_after_days`, `limit` | Last note, last time entry, next calendar entry, open task count and days since anything happened, for every open matter in one call, quietest first. Reads each collection once account-wide, so cost does not scale with the size of the book |
+| `get_matter_timeline` | `matter_id`, `since` (required), `until`, `types`, `include_text`, `limit` | One matter's history in a single list, newest first: when it was opened, pended or closed, notes, emails and calls, documents added, tasks created and completed, calendar entries, time, expense and fixed-fee entries, bills issued and payments, between `since` and `until` (default now). Clio's API has no timeline endpoint, so it reads each kind of record with one request filtered to the window by Clio wherever possible (at most 9, in parallel; each kind left out of `types` saves one), titles only unless `include_text`. It can't show field-level changes. Reports kinds that hit `limit` (`truncated_sources`, with `next_until` to continue) or failed (`unavailable_sources`) |
 
 ### Users (3 tools)
 
