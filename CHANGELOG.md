@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.5.0-ellwood.10] - 2026-12-20
+
+Fork release (see FORK.md). Everything in 2.5.0-ellwood.9, plus:
+
+### Added
+
+- `get_matter_timeline`: one matter's history in a single list, newest first
+  (opened, pended or closed; notes, emails and calls; documents added; tasks
+  created and completed; calendar entries; time, expense and fixed-fee
+  entries; bills issued; payments), between a required start date and an
+  optional end date. Clio's API has no timeline endpoint, so it reads each
+  kind of record with one request filtered to the window by Clio (at most 9,
+  in parallel), titles only unless `include_text`. It can't show field-level
+  changes.
+
 ## [2.5.0-ellwood.9] - 2026-12-20
 
 Fork release (see FORK.md). Everything in 2.5.0-ellwood.8, plus:
